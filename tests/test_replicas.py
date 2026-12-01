@@ -7,10 +7,10 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from uaml import binding, registry, replicas
+from uaml import binding, knowledge, registry, replicas
 from uaml.binding import resolve, trust
 from uaml.errors import UamlError
-from uaml.formats import frontmatter, markdown, parse_yaml, yaml_bytes
+from uaml.formats import frontmatter, json_bytes, markdown, parse_yaml, yaml_bytes
 from uaml.knowledge import add, get, search
 
 from .support import Workspace
@@ -205,6 +205,42 @@ class KnowledgeReplicaTests(KnowledgeWorkspace):
         file = self.copy / "UAML/Knowledge" / f"{self.note_id}.md"
         header, body = frontmatter(file.read_bytes())
         file.write_bytes(markdown(header, body + "\ncopy variant\n"))
+
+    def test_pending_replica_is_not_scanned_or_selectable(self):
+        registry.register(self.registry, self.vault, select=True)
+        marker = self.copy / ".uaml/knowledge-transaction.json"
+        marker.write_bytes(json_bytes({"schema_version": 1, "kind": "knowledge_supersession",
+                                       "id": str(uuid4()), "plan_hash": "a" * 64}))
+        scan = knowledge.scan
+
+        def scan_only_stable_vault(root):
+            self.assertFalse(root.is_relative_to(self.copy), "pending copy scanned")
+            return scan(root)
+
+        with patch("uaml.knowledge.scan", side_effect=scan_only_stable_vault):
+            report = replicas.compare(self.git, self.registry, True)
+            self.assertFalse(report["complete"])
+            self.assertIn("KNOWLEDGE_TRANSACTION_PENDING", {d["code"] for d in report["diagnostics"]})
+            with self.assertRaises(UamlError) as error:
+                replicas.select(self.git, self.registry, self.copy, report["comparison_hash"], True)
+        self.assertEqual(error.exception.code, "REPLICA_UNVERIFIED")
+        self.assertEqual(replicas.compare(self.git, self.registry)["status"], "REPLICA_EQUIVALENT")
+
+    def test_receipt_change_during_replica_scan_invalidates_comparison(self):
+        scan = knowledge.scan
+
+        def complete_during_scan(root):
+            result = scan(root)
+            if root.is_relative_to(self.copy):
+                receipt = self.copy / ".uaml/knowledge-revision.json"
+                receipt.write_bytes(json_bytes({"schema_version": 1, "transaction_id": str(uuid4())}))
+            return result
+
+        with patch("uaml.knowledge.scan", side_effect=complete_during_scan):
+            report = replicas.compare(self.git, self.registry, True)
+        self.assertFalse(report["complete"])
+        self.assertIn("WRITE_CONFLICT", {d["code"] for d in report["diagnostics"]})
+        self.assertTrue(all(item["knowledge_hash"] is None for item in report["copies"] if item["status"] == "ERROR"))
 
     def test_knowledge_conflicts_are_checked_on_explicit_operations_not_resolve(self):
         self.modify_copy()

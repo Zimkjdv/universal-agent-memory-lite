@@ -87,7 +87,7 @@ Vault 不可用時，Repository 內記憶仍可唯讀使用，但報告明示「
 
 `replicas.compare(git, registry_path, include_knowledge=False)` 在既有 checkout grant、選定 Vault 身份與專案關聯都有效後才比較；只略過衝突阻擋以供診斷，不能略過授權。最多 8 個已註冊候選；逐份先核對 Vault ID 及核准身份檔 hash，才讀本專案反向索引。相同 UUID 但不同 layout 不會取得新讀取範圍。Resolver 與副本比較從同一次讀取的身份檔原文解析 layout 並計算 hash。Trust 在 Registry 鎖內重新核對原始 bytes，身份檔在審查期間變更時會回報 WRITE_CONFLICT。
 
-一般解析不掃描 Knowledge。明確 --knowledge 或知識操作才在 read/write grant 內比較各副本的 Knowledge catalog hash，沿用單層有界掃描。比較回傳 copies、diagnostics、missing_count、project_diverged、knowledge_diverged 與 comparison_hash；hash 綁定候選 ID／路徑／可用性／身份／索引，知識範圍另包含 catalog。缺失舊路徑不建立替代副本，不等於其離線內容已核對。
+一般解析不掃描 Knowledge。明確 --knowledge 或知識操作才在 read/write grant 內比較各副本的 Knowledge catalog hash，沿用單層有界掃描。 每份副本掃描前後核對 Knowledge 交易標記及收據。副本有待完成交易或收據中途變更時，要求先修復或重驗。選定 Vault 的待完成交易仍可用其原私有計畫補完，完成後如副本分歧需重新比較。比較回傳 copies、diagnostics、missing_count、project_diverged、knowledge_diverged 與 comparison_hash；hash 綁定候選 ID／路徑／可用性／身份／索引，知識範圍另包含 catalog。缺失舊路徑不建立替代副本，不等於其離線內容已核對。
 
 `replicas.select(..., expected_comparison, include_knowledge=False)` 在 Registry 鎖內重新比較；精確 hash 相符且目標有有效索引才保存本專案的 authority 決策。REPLICA_AUTHORITY_CONFIRMED 表示已確認當前分歧，並非已合併。內容或候選集合改變需重審；普通索引確認不能用於知識分歧。不可讀／損壞／身份不符的候選回報 REPLICA_UNVERIFIED，不能直接略過。
 

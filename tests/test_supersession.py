@@ -1,10 +1,11 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 from unittest.mock import patch
 
-from uaml import knowledge, supersession
+from uaml import knowledge, registry, replicas, supersession
 from uaml.binding import trust
 from uaml.errors import UamlError
 from uaml.formats import MAX_DOCUMENT, digest, frontmatter, json_bytes, markdown
@@ -81,6 +82,20 @@ class SupersessionTests(KnowledgeWorkspace):
         before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
         self.assert_code("UNSAFE_PATH", lambda: self.apply(plan))
         self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
+
+    def test_selected_pending_transaction_can_resume_with_a_registered_replica(self):
+        copy = self.base / "other Vault copy"
+        shutil.copytree(self.vault, copy)
+        registry.register(self.registry, copy)
+        registry.register(self.registry, self.vault, select=True)
+        plan = self.prepare()
+        self.interrupt_second_note(plan)
+        report = replicas.compare(self.git, self.registry, True)
+        self.assertFalse(report["complete"])
+        self.assertIn("KNOWLEDGE_TRANSACTION_PENDING", {d["code"] for d in report["diagnostics"]})
+        self.assertEqual(self.apply(plan)["status"], "SUPERSESSION_APPLIED")
+        self.assertEqual(replicas.compare(self.git, self.registry, True)["status"], "REPLICA_CONFLICT")
+        self.assertFalse((self.vault / ".uaml/knowledge-transaction.json").exists())
 
     def test_apply_preserves_bodies_evidence_and_provenance_and_links_both_notes(self):
         plan = self.prepare()

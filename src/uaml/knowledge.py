@@ -139,7 +139,11 @@ def authorize(git, registry_path: Path, write_access=False, *, allow_pending=Fal
     current_registry = registry.load(registry_path)
     if registry.selected(current_registry, manifest["binding"]["vault_id"]) != vault_path:
         raise UamlError("WRITE_CONFLICT", "Vault selection changed during authorization.")
-    guard(manifest, current_registry, result["vault_fingerprint"], include_knowledge=True)
+    # Only the supersession inspector can proceed with the exact pending
+    # transaction. Its private plan checks both payloads and the rest of this
+    # catalog, so a partial write cannot be mistaken for an authority decision.
+    if pending is None:
+        guard(manifest, current_registry, result["vault_fingerprint"], include_knowledge=True)
     return manifest, vault_path, unlinked_directory(vault_path, result["vault_layout"]["knowledge"])
 
 

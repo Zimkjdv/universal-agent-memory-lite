@@ -47,8 +47,10 @@ def collect(manifest, value, expected_vault_hash, include_knowledge=False):
                 # Absence in one available copy is a real divergence, not an empty replacement.
                 observation["project_link_hash"] = "missing"
             if include_knowledge:
-                from .knowledge import scan
-                notes, issues, complete = scan(unlinked_directory(path, metadata["layout"]["knowledge"]))
+                from .knowledge import check_read_stamp, read_stamp, scan
+                stamp = read_stamp(path)
+                notes, _, complete = scan(unlinked_directory(path, metadata["layout"]["knowledge"]))
+                check_read_stamp(path, stamp)
                 if not complete:
                     raise UamlError("REPLICA_UNVERIFIED", "A replica knowledge scan is incomplete; resolve its errors before selection.")
                 observation["knowledge_hash"] = catalog_hash(notes)
