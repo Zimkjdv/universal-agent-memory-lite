@@ -96,6 +96,27 @@ class ReplicaTests(Workspace):
         self.assertEqual(report["status"], "REPLICA_UNVERIFIED")
         self.assertIn("REPLICA_IDENTITY_CHANGED", {d["code"] for d in report["diagnostics"]})
 
+    def test_replica_scope_uses_the_same_bytes_as_its_verified_hash(self):
+        registry.register(self.registry, self.vault, select=True)
+        identity = self.copy / ".uaml/vault.yaml"
+        metadata = parse_yaml(identity.read_text(encoding="utf-8"))
+        metadata["layout"]["projects"] = "Alternate/Projects"
+        actual_read = registry.read_bytes
+        actual_link = replicas.link_path
+
+        def alternate_identity(path, *args):
+            return yaml_bytes(metadata) if path == identity else actual_read(path, *args)
+
+        def checked_link(path, *args):
+            self.assertNotEqual(path, self.copy, "unapproved replica project link opened")
+            return actual_link(path, *args)
+
+        with (patch("uaml.registry.read_bytes", side_effect=alternate_identity),
+              patch("uaml.replicas.link_path", side_effect=checked_link)):
+            report = replicas.compare(self.git, self.registry)
+        self.assertEqual(report["status"], "REPLICA_UNVERIFIED")
+        self.assertIn("REPLICA_IDENTITY_CHANGED", {d["code"] for d in report["diagnostics"]})
+
     def test_no_grant_means_no_replica_content_comparison(self):
         value = json.loads(self.registry.read_text(encoding="utf-8"))
         value["checkout_grants"] = []
@@ -115,14 +136,14 @@ class ReplicaTests(Workspace):
 
     def test_unreadable_copy_is_not_treated_as_empty_or_missing(self):
         registry.register(self.registry, self.vault, select=True)
-        original = registry.read_vault
+        original = registry.read_vault_snapshot
 
         def denied(path):
             if path == self.copy:
                 raise UamlError("READ_DENIED", "fixture denial")
             return original(path)
 
-        with patch("uaml.replicas.registry.read_vault", side_effect=denied):
+        with patch("uaml.replicas.registry.read_vault_snapshot", side_effect=denied):
             report = replicas.compare(self.git, self.registry)
             self.assertEqual(report["status"], "REPLICA_UNVERIFIED")
             with self.assertRaises(UamlError):

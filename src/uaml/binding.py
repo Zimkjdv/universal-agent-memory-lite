@@ -19,10 +19,10 @@ def link_path(vault_path, vault_data, manifest):
 
 def verify_vault(value, manifest):
     path = registry.selected(value, manifest["binding"]["vault_id"])
-    data = registry.read_vault(path)
+    data, raw = registry.read_vault_snapshot(path)
     if data["vault"]["id"] != manifest["binding"]["vault_id"]:
         raise UamlError("VAULT_ID_MISMATCH", "Selected directory belongs to a different Vault.")
-    return path, data
+    return path, data, raw
 
 
 def verify_link(path, data, manifest):
@@ -44,18 +44,18 @@ def _trust(git: Git, registry_path: Path, knowledge_access="none"):
     require_local_registry(registry_path, git.root)
     manifest, raw = load_project(git)
     value = registry.load(registry_path)
-    path, data = verify_vault(value, manifest)
+    path, data, vault_raw = verify_vault(value, manifest)
     verify_link(path, data, manifest)
     grant = {**git.identity(), "binding_fingerprint": digest(raw),
-             "vault_fingerprint": digest(read_bytes(inside(path, ".uaml/vault.yaml"))),
+             "vault_fingerprint": digest(vault_raw),
              "project_id": manifest["project"]["id"], **manifest["binding"],
              "access": "read", "scope": "project_link", "knowledge_access": knowledge_access, "approved_at": now()}
 
     def change(current):
         # Revalidate the selected candidate and its identity under Registry lock.
-        new_path, new_data = verify_vault(current, manifest)
-        if local_key(new_path) != local_key(path) or new_data != data:
-            raise UamlError("WRITE_CONFLICT", "Vault selection changed while approving.")
+        new_path, _, new_raw = verify_vault(current, manifest)
+        if local_key(new_path) != local_key(path) or new_raw != vault_raw:
+            raise UamlError("WRITE_CONFLICT", "Vault selection or identity bytes changed while approving.")
         current["checkout_grants"] = [g for g in current["checkout_grants"]
                                        if local_key(Path(g["repository_root"])) != local_key(git.root)]
         current["checkout_grants"].append(grant)
@@ -78,8 +78,8 @@ def resolve(git: Git, registry_path: Path, check_replicas=True):
         expected = {**identity, "binding_fingerprint": digest(raw), "project_id": manifest["project"]["id"], **manifest["binding"]}
         if grant is None or any(grant[key] != val for key, val in expected.items()):
             raise UamlError("CHECKOUT_UNTRUSTED", "Run project trust after reviewing this checkout and binding.")
-        path, data = verify_vault(value, manifest)
-        if grant["vault_fingerprint"] != digest(read_bytes(inside(path, ".uaml/vault.yaml"))):
+        path, data, vault_raw = verify_vault(value, manifest)
+        if grant["vault_fingerprint"] != digest(vault_raw):
             raise UamlError("CHECKOUT_UNTRUSTED", "Vault layout or identity metadata changed; review and trust again.")
         file = verify_link(path, data, manifest)
         replica_state = None

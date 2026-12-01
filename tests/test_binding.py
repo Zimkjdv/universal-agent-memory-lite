@@ -2,7 +2,7 @@ import shutil
 from unittest.mock import patch
 from uuid import uuid4
 
-from uaml import registry
+from uaml import binding, registry
 from uaml.binding import load_project, resolve, trust
 from uaml.errors import UamlError
 from uaml.formats import frontmatter, markdown, parse_yaml, yaml_bytes
@@ -54,6 +54,36 @@ class BindingTests(Workspace):
         value["binding"]["project_memory_id"] = str(uuid4())
         file.write_bytes(yaml_bytes(value))
         self.assertEqual(resolve(self.git, self.registry)["status"], "CHECKOUT_UNTRUSTED")
+
+    def test_resolve_checks_the_same_vault_bytes_used_for_layout(self):
+        self.bind()
+        identity = self.vault / ".uaml/vault.yaml"
+        metadata = parse_yaml(identity.read_text(encoding="utf-8"))
+        metadata["layout"]["projects"] = "Alternate/Projects"
+        actual_read = registry.read_bytes
+
+        def alternate_identity(path, *args):
+            return yaml_bytes(metadata) if path == identity else actual_read(path, *args)
+
+        with (patch("uaml.registry.read_bytes", side_effect=alternate_identity),
+              patch("uaml.binding.verify_link", side_effect=AssertionError("unapproved project link opened"))):
+            self.assertEqual(resolve(self.git, self.registry)["status"], "CHECKOUT_UNTRUSTED")
+
+    def test_trust_rejects_exact_identity_change_after_link_review(self):
+        self.bind(approve=False)
+        identity = self.vault / ".uaml/vault.yaml"
+        before = self.registry.read_bytes()
+        verify_link = binding.verify_link
+
+        def edit_metadata(*args):
+            link = verify_link(*args)
+            identity.write_bytes(identity.read_bytes() + b"\n# Edited during review\n")
+            return link
+
+        with patch("uaml.binding.verify_link", side_effect=edit_metadata), self.assertRaises(UamlError) as error:
+            trust(self.git, self.registry, "write")
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(self.registry.read_bytes(), before)
 
     def test_missing_vault_is_not_created(self):
         self.bind()

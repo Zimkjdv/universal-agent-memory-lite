@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：Vault 身份與版面配置一致性
+
+- 解析 Vault layout 與核對身份 hash 使用同一份原文。核准中途若身份檔的原始 bytes 有變化，停止授權。此檢查也適用於副本比較。
+
 ### Fixed — 2026-12-01：Knowledge 筆記檔案邊界
 
 - 單篇讀取、匯入比對與目錄掃描在開啟筆記前拒絕 symlink、多重硬連結、Windows reparse point 及非一般檔案。掃描回報不完整，並保留其他可安全讀取的結果。

@@ -28,10 +28,10 @@ def collect(manifest, value, expected_vault_hash, include_knowledge=False):
         observation = {"candidate_id": candidate["candidate_id"], "path": str(path), "status": "AVAILABLE",
                        "metadata_hash": None, "project_link_hash": None, "knowledge_hash": None}
         try:
-            metadata = registry.read_vault(path)
+            metadata, metadata_raw = registry.read_vault_snapshot(path)
             if metadata["vault"]["id"] != manifest["binding"]["vault_id"]:
                 raise UamlError("VAULT_ID_MISMATCH", "Registered path now belongs to another Vault.")
-            observation["metadata_hash"] = digest(read_bytes(inside(path, ".uaml/vault.yaml")))
+            observation["metadata_hash"] = digest(metadata_raw)
             # A copied UUID cannot redirect an existing grant to a different layout.
             if observation["metadata_hash"] != expected_vault_hash:
                 raise UamlError("REPLICA_IDENTITY_CHANGED", "Replica identity/layout metadata differs from the approved grant.")

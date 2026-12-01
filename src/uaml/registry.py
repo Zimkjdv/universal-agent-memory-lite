@@ -123,15 +123,21 @@ def initialize(path: Path):
                             "This does not isolate the same user, SYSTEM or administrators; run registry audit after changes."]}
 
 
-def read_vault(path: Path):
+def read_vault_snapshot(path: Path):
+    """Return the validated identity and the exact bytes it was parsed from."""
     try:
         if not stat.S_ISDIR(path.stat().st_mode):
             raise UamlError("VAULT_MISSING", "Vault directory is missing.")
-        return vault(parse_yaml(text(read_bytes(inside(path, ".uaml/vault.yaml"), "VAULT_IDENTITY_MISSING"))))
+        raw = read_bytes(inside(path, ".uaml/vault.yaml"), "VAULT_IDENTITY_MISSING")
+        return vault(parse_yaml(text(raw))), raw
     except FileNotFoundError as exc:
         raise UamlError("VAULT_MISSING", "Vault directory is missing.") from exc
     except PermissionError as exc:
         raise UamlError("READ_DENIED", "Vault cannot be read.") from exc
+
+
+def read_vault(path: Path):
+    return read_vault_snapshot(path)[0]
 
 
 def register(registry_path: Path, path: Path, select=False, expected_id=None):
