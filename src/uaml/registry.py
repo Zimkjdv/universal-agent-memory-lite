@@ -86,7 +86,7 @@ def validate(value):
 def load(path: Path, allow_missing=False):
     require_private_registry(path)
     try:
-        return validate(parse_json(read_bytes(path, "REGISTRY_MISSING")))
+        return validate(parse_json(read_bytes(unlinked_file(path.parent, path.name), "REGISTRY_MISSING")))
     except UamlError as exc:
         if allow_missing and exc.code == "REGISTRY_MISSING":
             return empty()
@@ -96,9 +96,9 @@ def load(path: Path, allow_missing=False):
 def update(path: Path, change):
     require_private_registry(path)
     ensure_home(path)
-    with lock(path.with_name(path.name + ".lock")):
+    with lock(unlinked_file(path.parent, path.name + ".lock")):
         try:
-            old = read_bytes(path, "REGISTRY_MISSING")
+            old = read_bytes(unlinked_file(path.parent, path.name), "REGISTRY_MISSING")
             value = validate(parse_json(old))
         except UamlError as exc:
             if exc.code != "REGISTRY_MISSING":
@@ -108,15 +108,15 @@ def update(path: Path, change):
         if old is not None:
             value["revision"] += 1
         validate(value)
-        write(path, json_bytes(value), digest(old) if old is not None else None, path.parent / "backups")
+        write(unlinked_file(path.parent, path.name), json_bytes(value), digest(old) if old is not None else None, path.parent / "backups")
     return value
 
 
 def initialize(path: Path):
     created = ensure_home(path, new_only=True)
     value = empty()
-    with lock(path.with_name(path.name + ".lock")):
-        write(path, json_bytes(value), None)
+    with lock(unlinked_file(path.parent, path.name + ".lock")):
+        write(unlinked_file(path.parent, path.name), json_bytes(value), None)
     return {"status": "REGISTRY_INITIALIZED", "registry_path": str(path),
             "created_directories": [str(directory) for directory in created], "revision": value["revision"],
             "limitations": ["Only newly created directories were protected; existing parent permissions were preserved.",

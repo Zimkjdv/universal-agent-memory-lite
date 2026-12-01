@@ -11,6 +11,7 @@ from unittest.mock import patch
 from uaml import permissions, private_storage, registry
 from uaml.errors import UamlError
 from uaml.formats import digest
+from uaml.repair import repair
 from uaml.project_memory import checkpoint
 from uaml.storage import write
 
@@ -145,6 +146,32 @@ class PrivateHomeTests(unittest.TestCase):
 
 
 class PrivateCheckpointTests(Workspace):
+    def test_cli_registry_rejects_a_redirected_home(self):
+        moved = self.base / "other private home"
+        self.registry.parent.rename(moved)
+        self.link_directory(self.registry.parent, moved)
+        command = [sys.executable, "-m", "uaml", "--repo", str(self.repo),
+                   "--registry", str(self.registry), "--json", "registry", "init"]
+        result = subprocess.run(command, capture_output=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["status"], "UNSAFE_PATH")
+        self.assertTrue((moved / self.registry.name).is_file())
+
+    def test_registry_and_repair_refuse_linked_files_before_content_read(self):
+        self.bind()
+        transaction = checkpoint(self.git, self.registry, "manual")["snapshot_id"]
+        journal = self.registry.parent / "transactions" / f"{transaction}.json"
+        os.link(journal, self.base / "journal-alias")
+        os.link(self.registry, self.base / "registry-alias")
+        with patch("uaml.registry.read_bytes", side_effect=AssertionError("linked Registry opened")):
+            with self.assertRaises(UamlError) as error:
+                registry.load(self.registry)
+        self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        with patch("uaml.repair.read_bytes", side_effect=AssertionError("linked journal opened")):
+            with self.assertRaises(UamlError) as error:
+                repair(self.git, self.registry, transaction)
+        self.assertEqual(error.exception.code, "UNSAFE_PATH")
+
     def test_checkpoint_without_local_registry_creates_protected_journal_home(self):
         self.bind()
         missing = self.base / "relocated private home" / "registry.json"

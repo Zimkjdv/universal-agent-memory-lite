@@ -90,7 +90,7 @@ def apply(git, registry_path: Path, proposal_id: str, expected_plan: str, allow_
     if not expected_plan:
         raise UamlError("PLAN_REQUIRED", "Pass the plan_hash from the reviewed proposal.")
     manifest, vault_path, root = authorize(git, registry_path, True)
-    raw = read_bytes(inside(registry_path.parent, f"proposals/{proposal_id}.json"), "PROPOSAL_MISSING")
+    raw = read_bytes(unlinked_file(registry_path.parent, f"proposals/{proposal_id}.json"), "PROPOSAL_MISSING")
     if digest(raw) != expected_plan:
         raise UamlError("WRITE_CONFLICT", "Proposal differs from the reviewed plan.")
     value = parse_json(raw)
@@ -98,7 +98,7 @@ def apply(git, registry_path: Path, proposal_id: str, expected_plan: str, allow_
     if type(value["schema_version"]) is not int or value["schema_version"] != 1 or value["kind"] != "knowledge_proposal" or value["id"] != proposal_id:
         raise UamlError("SCHEMA_INVALID", "Invalid proposal identity.")
     identifier(value["knowledge_id"])
-    after = read_bytes(inside(registry_path.parent, f"proposals/{proposal_id}.md"))
+    after = read_bytes(unlinked_file(registry_path.parent, f"proposals/{proposal_id}.md"))
     if digest(after) != value["after_hash"]:
         raise UamlError("WRITE_CONFLICT", "Proposed payload changed after review.")
     header, body = validate(after)

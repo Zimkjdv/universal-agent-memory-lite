@@ -74,9 +74,9 @@ def local_key(path: Path) -> str:
 
 def registry_location(explicit: str | None) -> Path:
     if explicit:
-        return Path(explicit).expanduser().resolve()
+        return Path(os.path.abspath(Path(explicit).expanduser()))
     if os.environ.get("UAML_HOME"):
-        return Path(os.environ["UAML_HOME"]).expanduser().resolve() / "registry.json"
+        return Path(os.path.abspath(Path(os.environ["UAML_HOME"]).expanduser())) / "registry.json"
     if os.name == "nt":
         import ctypes
         buffer = ctypes.create_unicode_buffer(32768)
@@ -103,3 +103,11 @@ def require_private_registry(path: Path) -> None:
             raise UamlError("REGISTRY_IN_REPOSITORY", "Keep the private registry outside all Git repositories.")
         if (parent / ".uaml/vault.yaml").exists():
             raise UamlError("REGISTRY_IN_VAULT", "Keep the machine-specific registry outside the portable Vault.")
+    try:
+        home = path.parent.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise UamlError("READ_FAILED", "Cannot inspect the private Registry home.") from exc
+    if not stat.S_ISDIR(home.st_mode) or getattr(home, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise UamlError("UNSAFE_PATH", "The private Registry home must be an ordinary directory.")

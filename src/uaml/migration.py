@@ -7,7 +7,7 @@ from .binding import load_project
 from .errors import UamlError
 from .formats import digest, identifier, json_bytes, parse_json, read_bytes
 from .knowledge import authorize, check_read_stamp, read_stamp, scan
-from .paths import inside, local_key, unlinked_file
+from .paths import local_key, require_private_registry, unlinked_directory, unlinked_file
 from .project_memory import require_no_pending_checkpoint
 from .recovery import recover_snapshot, verify_memory_evidence
 from .storage import lock, write
@@ -52,11 +52,10 @@ def rules(git, apply=False, expected_plan=None):
 
 
 def pending_checkpoints(registry_path, git, project_id):
-    folder = inside(registry_path.parent, "transactions")
+    require_private_registry(registry_path)
+    folder = unlinked_directory(registry_path.parent, "transactions")
     if not folder.exists():
         return []
-    if folder.is_symlink() or getattr(folder.lstat(), "st_file_attributes", 0) & 0x400:
-        raise UamlError("UNSAFE_PATH", "Linked private journal directory requires manual inspection.")
     pending = []
     with os.scandir(folder) as stream:
         entries = list(islice(stream, 1025))
@@ -65,9 +64,7 @@ def pending_checkpoints(registry_path, git, project_id):
     for entry in entries:
         if not entry.name.endswith(".json"):
             continue
-        path = inside(folder, entry.name)
-        if not entry.is_file(follow_symlinks=False):
-            raise UamlError("UNSAFE_PATH", "Journal entries must be regular files.")
+        path = unlinked_file(registry_path.parent, f"transactions/{entry.name}")
         value = parse_json(read_bytes(path))
         identifier(value.get("project_id"))
         if (type(value.get("schema_version")) is not int or value["schema_version"] not in (1, 2) or

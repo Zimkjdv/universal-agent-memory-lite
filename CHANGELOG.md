@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：私有計畫與 journal 路徑
+
+- Registry home 及私有計畫、payload、journal 的讀取會拒絕轉向目錄與多重硬連結。移機預檢也使用相同檢查。CLI 保留明確設定的路徑供檢查。
+
 ### Fixed — 2026-12-01：Vault 身份與交易檔路徑
 
 - 已註冊 Vault 根目錄改成連結時要求重新定位。身份檔、Vault 合作鎖、Knowledge 待完成標記及完成收據都拒絕連結路徑。知識替代在發布前檢查收據路徑。

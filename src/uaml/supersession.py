@@ -89,7 +89,7 @@ def prepare(git, registry_path, old_id, new_id, reason):
 def inspect(git, registry_path, transaction_id, write_access=False):
     identifier(transaction_id)
     manifest, vault_path, root = authorize(git, registry_path, write_access, allow_pending=True)
-    raw_plan = read_bytes(inside(registry_path.parent, f"supersessions/{transaction_id}.json"), "SUPERSESSION_MISSING")
+    raw_plan = read_bytes(unlinked_file(registry_path.parent, f"supersessions/{transaction_id}.json"), "SUPERSESSION_MISSING")
     value = parse_json(raw_plan)
     fields(value, ("schema_version", "kind", "id", "project_id", "context", "reason", "updated_at", "entries", "other_catalog_hash"))
     if (type(value["schema_version"]) is not int or value["schema_version"] != 1 or value["kind"] != "knowledge_supersession"
@@ -108,7 +108,7 @@ def inspect(git, registry_path, transaction_id, write_access=False):
         fields(entry, ("id", "before_hash", "after_hash"))
         identifier(entry["id"])
         for suffix, payloads in (("before", originals), ("after", after)):
-            payload = read_bytes(inside(registry_path.parent, f"supersessions/{transaction_id}.{index}.{suffix}"))
+            payload = read_bytes(unlinked_file(registry_path.parent, f"supersessions/{transaction_id}.{index}.{suffix}"))
             header, _ = validate(payload)
             if digest(payload) != entry[f"{suffix}_hash"] or header["id"] != entry["id"]:
                 raise UamlError("WRITE_CONFLICT", "Supersession payload or knowledge identity changed.")
@@ -143,8 +143,8 @@ def inspect(git, registry_path, transaction_id, write_access=False):
     result = {"status": "SUPERSESSION_ALREADY_APPLIED" if done and current_marker is None else "SUPERSESSION_PREVIEW",
               "transaction_id": transaction_id, "plan_hash": digest(raw_plan), "reason": value["reason"], "actions": actions,
               "untrusted_diff": diff_raw[:12 * 1024].decode("utf-8", errors="ignore"), "diff_truncated": len(diff_raw) > 12 * 1024,
-              "review_payload": str(inside(registry_path.parent, f"supersessions/{transaction_id}.json")),
-              "review_payloads": [str(inside(registry_path.parent, f"supersessions/{transaction_id}.{i}.after")) for i in range(2)],
+              "review_payload": str(unlinked_file(registry_path.parent, f"supersessions/{transaction_id}.json")),
+              "review_payloads": [str(unlinked_file(registry_path.parent, f"supersessions/{transaction_id}.{i}.after")) for i in range(2)],
               "applicability": {"old": validate(originals[0])[0]["applicability"], "replacement": validate(after[1])[0]["applicability"]},
               "replacement_status": validate(after[1])[0]["status"], "pending": current_marker is not None,
               "next_step": "Review both bodies, applicability and evidence. Apply changes links/status only; an experimental replacement is still unverified."}

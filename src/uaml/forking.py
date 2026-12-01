@@ -76,7 +76,7 @@ def inspect(git, registry_path: Path, fork_id: str):
     identifier(fork_id)
     require_local_registry(registry_path, git.root)
     require_private_registry(registry_path)
-    raw = read_bytes(inside(registry_path.parent, f"forks/{fork_id}.json"), "FORK_PLAN_MISSING")
+    raw = read_bytes(unlinked_file(registry_path.parent, f"forks/{fork_id}.json"), "FORK_PLAN_MISSING")
     value = parse_json(raw)
     fields(value, ("schema_version", "kind", "id", "git_identity", "target_vault_id", "target_vault_path", "vault_hash", "source_project_id", "link_hash", "entries"))
     if type(value["schema_version"]) is not int or value["schema_version"] != 1 or value["kind"] != "project_fork" or value["id"] != fork_id:
@@ -94,8 +94,8 @@ def inspect(git, registry_path: Path, fork_id: str):
         fields(entry, ("path", "before_hash", "after_hash"))
         if not isinstance(entry["path"], str):
             raise UamlError("SCHEMA_INVALID", "Fork target path must be a string.")
-        before = read_bytes(inside(registry_path.parent, f"forks/{fork_id}.{index}.before"))
-        after = read_bytes(inside(registry_path.parent, f"forks/{fork_id}.{index}.after"))
+        before = read_bytes(unlinked_file(registry_path.parent, f"forks/{fork_id}.{index}.before"))
+        after = read_bytes(unlinked_file(registry_path.parent, f"forks/{fork_id}.{index}.after"))
         if digest(before) != entry["before_hash"] or digest(after) != entry["after_hash"]:
             raise UamlError("FORK_CONFLICT", "Fork payload changed after preparation.")
         safe_metadata(text(after))
@@ -123,7 +123,7 @@ def inspect(git, registry_path: Path, fork_id: str):
         if digest(actual) not in (entry["before_hash"], entry["after_hash"]):
             raise UamlError("FORK_CONFLICT", "Managed memory changed after review; preserve edits and prepare a new fork plan.")
         actions.append({"path": entry["path"], "action": "keep" if digest(actual) == entry["after_hash"] else "replace_with_new_identity"})
-    link_bytes = read_bytes(inside(registry_path.parent, f"forks/{fork_id}.link"))
+    link_bytes = read_bytes(unlinked_file(registry_path.parent, f"forks/{fork_id}.link"))
     if digest(link_bytes) != value["link_hash"]:
         raise UamlError("FORK_CONFLICT", "New reverse-index payload changed.")
     link_header, _ = frontmatter(link_bytes)

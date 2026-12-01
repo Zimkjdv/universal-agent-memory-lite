@@ -30,7 +30,7 @@ def inspect(git, registry_path: Path, transaction_id: str):
     pending = pending_checkpoint(marker)
     if pending is not None and pending != transaction_id:
         raise pending_checkpoint_error(pending)
-    journal_path = inside(registry_path.parent, f"transactions/{transaction_id}.json")
+    journal_path = unlinked_file(registry_path.parent, f"transactions/{transaction_id}.json")
     raw = read_bytes(journal_path, "TRANSACTION_MISSING")
     value = parse_json(raw)
     if value.get("schema_version") != 2:
@@ -53,7 +53,7 @@ def inspect(git, registry_path: Path, transaction_id: str):
         fields(entry, ("path", "before_hash", "after_hash", "before_blob", "after_blob"))
         if entry["path"] != paths[index] or entry["after_blob"] != f"transactions/{transaction_id}.{index}.after":
             raise UamlError("SCHEMA_INVALID", "Unexpected journal path or payload name.")
-        after = read_bytes(inside(registry_path.parent, entry["after_blob"]))
+        after = read_bytes(unlinked_file(registry_path.parent, entry["after_blob"]))
         if digest(after) != entry["after_hash"]:
             raise UamlError("REPAIR_CONFLICT", "Prepared payload hash differs; no repair performed.")
         if entry["before_hash"] is None:
@@ -62,7 +62,7 @@ def inspect(git, registry_path: Path, transaction_id: str):
         else:
             if entry["before_blob"] != f"transactions/{transaction_id}.{index}.before":
                 raise UamlError("SCHEMA_INVALID", "Unexpected before-image name.")
-            before = read_bytes(inside(registry_path.parent, entry["before_blob"]))
+            before = read_bytes(unlinked_file(registry_path.parent, entry["before_blob"]))
             if digest(before) != entry["before_hash"]:
                 raise UamlError("REPAIR_CONFLICT", "Before-image hash differs; inspect backups manually.")
         safe_metadata(text(after))
