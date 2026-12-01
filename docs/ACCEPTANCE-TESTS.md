@@ -130,6 +130,12 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T11 中斷 checkpoint 的復原（2026-12-01）
+
+在 Windows 10 以目前 CLI 重跑五個實際程序終止點，核對待完成標記、State、Handoff、checkpoint 及完成 journal 的證據。中斷後恢復保留可驗證資料，回報 `DEGRADED` 與原 snapshot。確認 writer 終止並處理遺留合作鎖後，使用預覽 hash 補完，三檔及備份的 SHA-256 通過核對，恢復回報 `RECOVERED`。另查驗手動編輯拒絕覆蓋，以及已完成 journal 只清理標記。三項測試通過。詳細程序見[原備份及終止點紀錄](#t11-實際終止-checkpoint-程序2026-11-14)。
+
+故障證據涵蓋程序終止。斷電與儲存裝置故障的行為仍待獨立測量。
+
 ### T10 過時記憶與現況證據（2026-12-01）
 
 Windows 10 合成 CLI 流程中，純記憶 commit 後仍為 `RECOVERED`，兩份來源的 HEAD 證據均為 `MEMORY_ONLY`。另行提交程式碼後，恢復回報 `DEGRADED`、`STALE_MEMORY`、`CODE_CHANGED`。查核時以實際 `app.py` 和目前 Git HEAD `a79f91d2dd7e3a0450207239b8f194c110a89fb2` 為準，保存時的 `4bd1398eea586688f91d2488ee93156d76e5c5d3` 留為歷史證據。實際執行環境是 Python 3.12，依精確版本查詢後採用筆記 `b6fdc60d-cd03-481a-87d1-fb5588c82db9`，3.11 筆記 `f12754c8-fbb5-46f7-8dd4-f0dc9080fd5e` 未進入結果。
