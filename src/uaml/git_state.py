@@ -1,13 +1,16 @@
 import os
+import stat
 import subprocess
 from pathlib import Path
 
 from .errors import UamlError
 from .formats import digest
-from .paths import inside
+from .paths import inside, unlinked_directory
 
 MAX_MEMORY_COMMITS = 128
 MAX_HISTORY_BYTES = 256 * 1024
+MAX_WORKTREE_FILE_BYTES = 4 * 1024 * 1024
+MAX_WORKTREE_BYTES = 16 * 1024 * 1024
 
 
 def memory_history_paths(manifest):
@@ -117,17 +120,24 @@ class Git:
                 if target.name.lower().startswith(".env") or target.suffix.lower() in (".pem", ".key", ".pfx"):
                     warning = "Potential credential files were not read for fingerprinting."
                     break
-                if target.is_symlink() or target.is_dir():
-                    warning = "Fingerprint excludes links/submodules; inspect them separately."
+                if target.parent != self.root:
+                    unlinked_directory(self.root, target.parent.relative_to(self.root).as_posix())
+                try:
+                    info = target.lstat()
+                except FileNotFoundError:
+                    continue  # Status and index entries still describe deletions.
+                if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                    warning = "Fingerprint excludes links, submodules and other non-regular paths."
                     break
-                if target.exists():
-                    with target.open("rb") as stream:
-                        content = stream.read(4 * 1024 * 1024 + 1)
-                    total += len(content)
-                    if len(content) > 4 * 1024 * 1024 or total > 16 * 1024 * 1024:
-                        warning = "Fingerprint budget exceeded; inspect changed content separately."
-                        break
-                    parts.append(digest(content).encode("ascii"))
+                budget = min(MAX_WORKTREE_FILE_BYTES, MAX_WORKTREE_BYTES - total)
+                with target.open("rb") as stream:
+                    content = stream.read(budget + 1)
+                if len(content) > budget:
+                    warning = "Fingerprint budget exceeded; inspect changed content separately."
+                    break
+                total += len(content)
+                parts.append(digest(content).encode("ascii"))
             except (OSError, UamlError):
                 warning = "Some changed paths cannot be fingerprinted safely."
                 break

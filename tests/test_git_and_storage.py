@@ -4,6 +4,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from uaml.errors import UamlError
 from uaml.formats import MAX_DOCUMENT, digest, read_bytes
@@ -45,6 +46,66 @@ class GitTests(Workspace):
         self.assertIsNone(result["snapshot"]["working_tree_fingerprint"])
         self.assertIsNotNone(result["fingerprint_warning"])
         self.assertNotIn("PRIVATE=value", str(result))
+
+    def test_hardlinked_changes_are_reported_without_reading_content(self):
+        source = self.base / "outside-worktree.txt"
+        source.write_bytes(b"synthetic unrelated data")
+        path = self.repo / "linked.txt"
+        os.link(source, path)
+        with patch.object(Path, "open", side_effect=AssertionError("linked content read")):
+            report = self.git.observe()
+        self.assertIn({"path": "linked.txt", "status": "??"}, report["changes"])
+        self.assertEqual(report["snapshot"]["working_tree"], "dirty")
+        self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
+        self.assertIsNotNone(report["fingerprint_warning"])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX named pipes")
+    def test_named_pipe_change_is_not_opened(self):
+        path = self.repo / "changed.txt"
+        path.write_bytes(b"synthetic fixture")
+        git_run = self.git.run
+
+        def replace_after_status(*args, **kwargs):
+            result = git_run(*args, **kwargs)
+            if args[0] == "status":
+                path.unlink()
+                os.mkfifo(path)
+            return result
+
+        with (patch.object(self.git, "run", side_effect=replace_after_status),
+              patch.object(Path, "open", side_effect=AssertionError("would block on FIFO"))):
+            report = self.git.observe()
+        self.assertIn({"path": "changed.txt", "status": "??"}, report["changes"])
+        self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
+        self.assertIsNotNone(report["fingerprint_warning"])
+
+    def test_worktree_content_uses_only_remaining_budget_plus_one_byte(self):
+        for name in ("a.txt", "b.txt"):
+            (self.repo / name).write_bytes(b"abc")
+        with patch("uaml.git_state.MAX_WORKTREE_BYTES", 6):
+            self.assertIsNotNone(self.git.observe()["snapshot"]["working_tree_fingerprint"])
+
+        requests = []
+        original_open = Path.open
+
+        def observed_open(path, *args, **kwargs):
+            stream = original_open(path, *args, **kwargs)
+            original_read = stream.read
+
+            def observed_read(size=-1):
+                requests.append(size)
+                return original_read(size)
+
+            stream.read = observed_read
+            return stream
+
+        with (patch("uaml.git_state.MAX_WORKTREE_BYTES", 4),
+              patch("uaml.git_state.MAX_WORKTREE_FILE_BYTES", 3),
+              patch.object(Path, "open", observed_open)):
+            report = self.git.observe()
+        self.assertEqual(requests, [4, 2])
+        self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
+        self.assertIn("budget", report["fingerprint_warning"])
 
 
 class StorageTests(Workspace):
