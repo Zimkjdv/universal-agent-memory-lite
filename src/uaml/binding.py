@@ -4,12 +4,12 @@ from . import registry
 from .errors import UamlError
 from .formats import digest, frontmatter, now, parse_yaml, project, project_link, read_bytes, text
 from .git_state import Git
-from .paths import inside, local_key, require_local_registry, unlinked_file
+from .paths import local_key, require_local_registry, unlinked_file
 from .storage import lock
 
 
 def load_project(git: Git):
-    raw = read_bytes(inside(git.root, ".uaml/project.yaml"), "BINDING_MISSING")
+    raw = read_bytes(unlinked_file(git.root, ".uaml/project.yaml"), "BINDING_MISSING")
     return project(parse_yaml(text(raw))), raw
 
 
@@ -34,7 +34,7 @@ def verify_link(path, data, manifest):
 
 def trust(git: Git, registry_path: Path, knowledge_access="none"):
     # Serialize approval with identity changes in project fork/checkpoint.
-    with lock(inside(git.root, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")):
         return _trust(git, registry_path, knowledge_access)
 
 
@@ -89,7 +89,7 @@ def resolve_project(git: Git, registry_path: Path, check_replicas=True):
             replica_state = guard(manifest, value, grant["vault_fingerprint"])
         # Check containment of repository memory, but keep recovery integrity separate.
         for key in ("project_state", "handoff", "checkpoint"):
-            inside(git.root, manifest["memory"][key])
+            unlinked_file(git.root, manifest["memory"][key])
         result.update(status="RESOLVED", vault_path=str(path), project_link=str(file),
                       vault_fingerprint=grant["vault_fingerprint"], vault_layout=data["layout"],
                       access={"read": True, "write": "unknown", "scope": "project_link", "knowledge_access": grant.get("knowledge_access", "none")})

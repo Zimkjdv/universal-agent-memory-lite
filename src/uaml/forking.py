@@ -8,7 +8,7 @@ from .binding import link_path, load_project
 from .errors import UamlError
 from .formats import (digest, fields, frontmatter, identifier, json_bytes, markdown, memory, now,
                       parse_json, parse_yaml, project, project_link, public_name, read_bytes, safe_metadata, text, yaml_bytes)
-from .paths import inside, local_key, require_local_registry, require_private_registry
+from .paths import inside, local_key, require_local_registry, require_private_registry, unlinked_file
 from .private_storage import artifact_directory
 from .project_memory import HANDOFF_BODY, STATE_BODY, exclusions, require_no_pending_checkpoint, validate_checkpoint
 from .storage import lock, write
@@ -53,7 +53,7 @@ def prepare(git, registry_path: Path, name: str, vault_id: str):
     fork_id, entries = str(uuid4()), []
     directory = artifact_directory(registry_path, "forks")
     for index, (relative, data) in enumerate(after.items()):
-        old = read_bytes(inside(git.root, relative))
+        old = read_bytes(unlinked_file(git.root, relative))
         safe_metadata(text(old))
         for suffix, payload in (("before", old), ("after", data)):
             write(inside(directory, f"{fork_id}.{index}.{suffix}"), payload, None, private=True)
@@ -118,7 +118,7 @@ def inspect(git, registry_path: Path, fork_id: str):
             raise UamlError("FORK_CONFLICT", "Prepared fork memory is inconsistent.")
     actions = []
     for entry in value["entries"]:
-        actual = read_bytes(inside(git.root, entry["path"]))
+        actual = read_bytes(unlinked_file(git.root, entry["path"]))
         current[entry["path"]] = digest(actual)
         if digest(actual) not in (entry["before_hash"], entry["after_hash"]):
             raise UamlError("FORK_CONFLICT", "Managed memory changed after review; preserve edits and prepare a new fork plan.")
@@ -150,7 +150,7 @@ def apply(git, registry_path: Path, fork_id: str, expected_plan: str):
     if preview[0]["plan_hash"] != expected_plan:
         raise UamlError("WRITE_CONFLICT", "Fork plan does not match the reviewed hash.")
     vault_path = preview[4]
-    with lock(inside(git.root, ".uaml/write.lock")), lock(inside(vault_path, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(inside(vault_path, ".uaml/write.lock")):
         require_no_pending_checkpoint(git)
         result, _, prepared, current, current_vault, target_link, link_bytes = inspect(git, registry_path, fork_id)
         if result["plan_hash"] != expected_plan or current_vault != vault_path:
@@ -168,7 +168,7 @@ def apply(git, registry_path: Path, fork_id: str, expected_plan: str):
             write(target_link, link_bytes, None)
         for path, content in prepared.items():
             if path != MANIFEST_PATH and current[path] != digest(content):
-                write(inside(git.root, path), content, current[path], backups)
+                write(unlinked_file(git.root, path), content, current[path], backups)
 
         reviewed, _, _, rechecked, _, checked_link, _ = inspect(git, registry_path, fork_id)
         if (reviewed["plan_hash"] != expected_plan
@@ -177,7 +177,7 @@ def apply(git, registry_path: Path, fork_id: str, expected_plan: str):
             raise UamlError("FORK_CONFLICT", "Fork memory or reverse index changed before switching identity. Preserve the work and inspect the original plan.")
         manifest = prepared[MANIFEST_PATH]
         if rechecked[MANIFEST_PATH] != digest(manifest):
-            write(inside(git.root, MANIFEST_PATH), manifest, rechecked[MANIFEST_PATH], backups)
+            write(unlinked_file(git.root, MANIFEST_PATH), manifest, rechecked[MANIFEST_PATH], backups)
 
         confirmed = inspect(git, registry_path, fork_id)[0]
         if confirmed["status"] != "FORK_ALREADY_APPLIED" or confirmed["plan_hash"] != expected_plan:

@@ -5,7 +5,7 @@ from .binding import load_project
 from .errors import UamlError
 from .formats import (digest, fields, frontmatter, identifier, json_bytes, memory,
                       parse_json, read_bytes, safe_metadata)
-from .paths import inside, local_key, require_local_registry, require_private_registry
+from .paths import inside, local_key, require_local_registry, require_private_registry, unlinked_file
 from .private_storage import artifact_directory, verify_private_permissions
 from .project_memory import (checkpoint_marker, clear_checkpoint_marker, pending_checkpoint,
                              pending_checkpoint_error, validate_checkpoint, verify_checkpoint_publication)
@@ -73,7 +73,7 @@ def inspect(git, registry_path: Path, transaction_id: str):
                 raise UamlError("REPAIR_CONFLICT", "Prepared memory does not match its checkpoint.")
         elif parse_json(after) != value["checkpoint"]:
             raise UamlError("REPAIR_CONFLICT", "Prepared checkpoint differs from the journal.")
-        existing = _read_optional(inside(git.root, entry["path"]))
+        existing = _read_optional(unlinked_file(git.root, entry["path"]))
         current_hash = digest(existing) if existing is not None else None
         if current_hash != entry["after_hash"] and current_hash != entry["before_hash"]:
             raise UamlError("REPAIR_CONFLICT", "A target was edited after preparation; preserve those edits and review manually.")
@@ -95,7 +95,7 @@ def repair(git, registry_path: Path, transaction_id: str, apply=False, expected_
         return inspect(git, registry_path, transaction_id)[0]
     if not expected_plan:
         raise UamlError("PLAN_REQUIRED", "Preview repair first, then pass --expect-plan with its plan_hash.")
-    with lock(inside(git.root, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")):
         plan, value, raw, journal_path, prepared, current, marker, pending = inspect(git, registry_path, transaction_id)
         if plan["plan_hash"] != expected_plan:
             raise UamlError("WRITE_CONFLICT", "Repair plan changed; preview again before applying.")
@@ -111,7 +111,7 @@ def repair(git, registry_path: Path, transaction_id: str, apply=False, expected_
         # Order is validated: the checkpoint is always published last.
         for relative, data in prepared.items():
             if current[relative] != digest(data):
-                write(inside(git.root, relative), data, current[relative], backups)
+                write(unlinked_file(git.root, relative), data, current[relative], backups)
         verify_checkpoint_publication(git, prepared, value["binding_fingerprint"])
         if value["status"] != "complete":
             value["status"] = "complete"

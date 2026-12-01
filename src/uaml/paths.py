@@ -33,7 +33,7 @@ def inside(root: Path, relative: str) -> Path:
 
 
 def unlinked_directory(root: Path, relative: str) -> Path:
-    """Keep a granted subtree rooted in ordinary directories under its Vault."""
+    """Keep a managed subtree rooted in ordinary directories."""
     target = inside(root, relative)
     current = root.resolve()
     for part in relative.split("/"):

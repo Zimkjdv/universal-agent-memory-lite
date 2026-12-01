@@ -7,7 +7,7 @@ from .adapters import files_for
 from .binding import load_project
 from .errors import UamlError
 from .formats import digest, json_bytes, read_bytes, safe_metadata, text
-from .paths import inside, require_private_registry
+from .paths import inside, require_private_registry, unlinked_file
 from .private_storage import artifact_directory
 from .storage import lock, write
 
@@ -155,7 +155,7 @@ def publish(path, before, after):
 def install(git, registry_path, agent, expected_plan):
     if not expected_plan:
         raise UamlError("PLAN_REQUIRED", "Preview native references, then explicitly pass --expect-plan.")
-    with lock(inside(git.root, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")):
         report, prepared, backup_root, identity_hash = _prepare(git, registry_path, agent)
         if all(a["action"] == "keep" for a in report["actions"]):
             return {**report, "status": "NATIVE_ADAPTER_ALREADY_INSTALLED", "next_step": "References are unchanged; verify activation in a new agent session."}

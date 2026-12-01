@@ -4,7 +4,7 @@ from .binding import resolve_project
 from .errors import UamlError
 from .formats import digest, frontmatter, memory, parse_json, read_bytes, safe_metadata
 from .git_state import Git, memory_history_paths
-from .paths import inside
+from .paths import unlinked_file
 from .project_memory import (checkpoint_marker, exclusions, pending_checkpoint, pending_checkpoint_error,
                              validate_checkpoint)
 
@@ -27,7 +27,7 @@ def recover(git: Git, registry_path: Path, body_limit=12 * 1024):
     history_cache = {}
     checkpoint = None
     try:
-        checkpoint_raw = read_bytes(inside(git.root, manifest["memory"]["checkpoint"]))
+        checkpoint_raw = read_bytes(unlinked_file(git.root, manifest["memory"]["checkpoint"]))
         evidence[manifest["memory"]["checkpoint"]] = digest(checkpoint_raw)
         checkpoint = parse_json(checkpoint_raw)
         validate_checkpoint(checkpoint, manifest)
@@ -37,7 +37,7 @@ def recover(git: Git, registry_path: Path, body_limit=12 * 1024):
     for key, kind in (("project_state", "project_state"), ("handoff", "handoff")):
         relative = manifest["memory"][key]
         try:
-            raw = read_bytes(inside(git.root, relative))
+            raw = read_bytes(unlinked_file(git.root, relative))
             evidence[relative] = digest(raw)
             header, body = frontmatter(raw)
             memory(header, kind, manifest["project"]["id"])
@@ -74,7 +74,7 @@ def recover(git: Git, registry_path: Path, body_limit=12 * 1024):
     # A writer can finish and remove its pending marker while we are reading.
     try:
         for relative, expected in evidence.items():
-            if digest(read_bytes(inside(git.root, relative))) != expected:
+            if digest(read_bytes(unlinked_file(git.root, relative))) != expected:
                 raise UamlError("MEMORY_CHANGED_DURING_READ",
                                 "Memory changed during recovery. Run recovery again against a stable snapshot.")
     except UamlError as exc:

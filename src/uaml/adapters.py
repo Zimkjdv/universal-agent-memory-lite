@@ -2,7 +2,7 @@
 from .binding import load_project
 from .errors import UamlError
 from .formats import digest, json_bytes, read_bytes
-from .paths import inside
+from .paths import inside, unlinked_file
 from .storage import lock, write
 
 WORKFLOW = """# UAML recovery and handoff
@@ -87,7 +87,7 @@ def preview(git, agent):
 def install(git, agent, expected_plan):
     if not expected_plan:
         raise UamlError("PLAN_REQUIRED", "Preview adapter files, then pass --expect-plan.")
-    with lock(inside(git.root, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")):
         report = preview(git, agent)
         if report["status"] == "ADAPTER_CONFLICT":
             raise UamlError("ADAPTER_CONFLICT", "An adapter path has different content; preserve it and review manually.")

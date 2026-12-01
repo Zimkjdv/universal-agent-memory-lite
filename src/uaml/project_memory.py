@@ -1,3 +1,4 @@
+import stat
 from pathlib import Path
 from uuid import uuid4
 
@@ -8,7 +9,7 @@ from .formats import (check_document_size, digest, fields, frontmatter, identifi
                       memory, now, parse_json, project, public_name, read_bytes,
                       safe_metadata, timestamp, vault, yaml_bytes)
 from .git_state import Git
-from .paths import inside, require_local_registry, require_private_registry
+from .paths import inside, require_local_registry, require_private_registry, unlinked_directory, unlinked_file
 from .private_storage import artifact_directory
 from .storage import lock, write
 
@@ -68,7 +69,7 @@ def exclusions(manifest):
 
 
 def checkpoint_marker(git):
-    marker = inside(git.root, ".uaml/checkpoint-pending.json")
+    marker = unlinked_directory(git.root, ".uaml") / "checkpoint-pending.json"
     legacy = inside(git.directory(), "uaml-checkpoint-pending.json")
     # Existing interrupted transactions keep their original marker location.
     if pending_checkpoint(legacy) is not None:
@@ -84,8 +85,9 @@ def pending_checkpoint(marker):
         info = marker.lstat()
     except FileNotFoundError:
         return None
-    if not marker.is_file() or marker.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-        raise UamlError("CHECKPOINT_MARKER_INVALID", "The local checkpoint marker must be a regular file.")
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise UamlError("CHECKPOINT_MARKER_INVALID", "The local checkpoint marker must be a single-link regular file.")
     value = parse_json(read_bytes(marker))
     fields(value, ("schema_version", "snapshot_id"))
     if type(value["schema_version"]) is not int or value["schema_version"] != 1:
@@ -146,11 +148,11 @@ def init_project(git: Git, registry_path: Path, vault_id: str, name: str):
     link = {"schema_version": 1, "kind": "project_link", "revision": 1,
             "project_id": manifest["project"]["id"], **manifest["binding"], "project_name": name,
             "state_authority": "repository", "knowledge_ids": []}
-    targets = [inside(git.root, ".uaml/project.yaml"), link_path(path, metadata, manifest),
-               *(inside(git.root, manifest["memory"][key]) for key in ("project_state", "handoff", "checkpoint"))]
+    targets = [unlinked_file(git.root, ".uaml/project.yaml"), link_path(path, metadata, manifest),
+               *(unlinked_file(git.root, manifest["memory"][key]) for key in ("project_state", "handoff", "checkpoint"))]
     if any(target.exists() for target in targets):
         raise UamlError("WRITE_CONFLICT", "Initialization would overwrite existing files.")
-    with lock(inside(git.root, ".uaml/write.lock")), lock(inside(path, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(inside(path, ".uaml/write.lock")):
         marker = require_no_pending_checkpoint(git)
         transactions = artifact_directory(registry_path, "transactions")
         # No cross-filesystem rollback: a partial initialization stays visible for diagnosis.
@@ -167,8 +169,8 @@ def checkpoint(git: Git, registry_path: Path, agent: str):
     require_local_registry(registry_path, git.root)
     require_private_registry(registry_path)
     manifest, manifest_raw = load_project(git)
-    with lock(inside(git.root, ".uaml/write.lock")):
-        if read_bytes(inside(git.root, ".uaml/project.yaml"), "BINDING_MISSING") != manifest_raw:
+    with lock(unlinked_file(git.root, ".uaml/write.lock")):
+        if read_bytes(unlinked_file(git.root, ".uaml/project.yaml"), "BINDING_MISSING") != manifest_raw:
             raise UamlError("WRITE_CONFLICT", "Project binding changed before acquiring the checkpoint lock.")
         marker = require_no_pending_checkpoint(git)
         transactions = artifact_directory(registry_path, "transactions")
@@ -181,7 +183,7 @@ def _save(git, registry_path, manifest, agent, marker, transactions, initial):
     prepared, previous, originals, prior_snapshots = {}, {}, {}, []
     for key, kind, default in (("project_state", "project_state", STATE_BODY), ("handoff", "handoff", HANDOFF_BODY)):
         relative = manifest["memory"][key]
-        path = inside(git.root, relative)
+        path = unlinked_file(git.root, relative)
         old = None if initial else read_bytes(path)
         if old is None:
             header, body = {"revision": 0}, default
@@ -200,8 +202,8 @@ def _save(git, registry_path, manifest, agent, marker, transactions, initial):
         prepared[relative] = new
         previous[relative] = digest(old) if old is not None else None
         originals[relative] = old
-    checkpoint_path = inside(git.root, manifest["memory"]["checkpoint"])
-    old_checkpoint = None if initial else read_bytes(checkpoint_path)
+    checkpoint_relative = manifest["memory"]["checkpoint"]
+    old_checkpoint = None if initial else read_bytes(unlinked_file(git.root, checkpoint_relative))
     if old_checkpoint:
         prior_checkpoint = parse_json(old_checkpoint)
         validate_checkpoint(prior_checkpoint, manifest)
@@ -238,8 +240,8 @@ def _save(git, registry_path, manifest, agent, marker, transactions, initial):
     for relative, data in prepared.items():
         if relative == manifest["memory"]["checkpoint"]:
             continue
-        write(inside(git.root, relative), data, previous[relative], backups)
-    write(checkpoint_path, json_bytes(checkpoint_value), digest(old_checkpoint) if old_checkpoint else None,
+        write(unlinked_file(git.root, relative), data, previous[relative], backups)
+    write(unlinked_file(git.root, checkpoint_relative), json_bytes(checkpoint_value), digest(old_checkpoint) if old_checkpoint else None,
           backups)
     verify_checkpoint_publication(git, prepared, binding_fingerprint)
     journal_value["status"] = "complete"
@@ -255,7 +257,7 @@ def verify_checkpoint_publication(git, prepared, binding_fingerprint):
     if digest(json_bytes(manifest)) != binding_fingerprint:
         raise UamlError("WRITE_CONFLICT", "Project binding changed during checkpoint publication. Preserve the pending journal.")
     for relative, payload in prepared.items():
-        if read_bytes(inside(git.root, relative)) != payload:
+        if read_bytes(unlinked_file(git.root, relative)) != payload:
             raise UamlError("WRITE_CONFLICT", "A checkpoint file changed during publication. Preserve the edits and pending journal.")
 
 

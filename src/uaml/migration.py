@@ -7,7 +7,7 @@ from .binding import load_project
 from .errors import UamlError
 from .formats import digest, identifier, json_bytes, parse_json, read_bytes
 from .knowledge import authorize, check_read_stamp, read_stamp, scan
-from .paths import inside, local_key
+from .paths import inside, local_key, unlinked_file
 from .recovery import recover
 from .storage import lock, write
 from .validation import relations, sections
@@ -21,7 +21,7 @@ def rules(git, apply=False, expected_plan=None):
     if apply:
         if not expected_plan:
             raise UamlError("PLAN_REQUIRED", "Preview migration rules, then pass --expect-plan.")
-        with lock(inside(git.root, ".uaml/write.lock")):
+        with lock(unlinked_file(git.root, ".uaml/write.lock")):
             preview = rules(git)
             if preview["status"] == "MIGRATION_RULE_CONFLICT":
                 raise UamlError("MIGRATION_RULE_CONFLICT", "Preserve existing attribute rules and review manually; no overwrite performed.")
@@ -31,13 +31,13 @@ def rules(git, apply=False, expected_plan=None):
                 raise UamlError("WRITE_CONFLICT", "Rule targets, binding or checkout changed; preview again.")
             for action in preview["actions"]:
                 if action["action"] == "create":
-                    write(inside(git.root, action["path"]), RULES[action["path"]], None)
+                    write(unlinked_file(git.root, action["path"]), RULES[action["path"]], None)
         return {**preview, "status": "MIGRATION_RULES_INSTALLED",
                 "next_step": "Review and commit the two rule files yourself before the next memory checkpoint; no Git index/config was changed."}
     actions = []
     for relative, payload in RULES.items():
         try:
-            prior = read_bytes(inside(git.root, relative))
+            prior = read_bytes(unlinked_file(git.root, relative))
         except UamlError as exc:
             if exc.code != "MEMORY_MISSING":
                 raise
@@ -112,7 +112,7 @@ def check(git, registry_path, mode, include_knowledge=False):
     artifacts = []
     for relative in memory_paths:
         try:
-            raw = manifest_raw if relative == ".uaml/project.yaml" else read_bytes(inside(git.root, relative))
+            raw = manifest_raw if relative == ".uaml/project.yaml" else read_bytes(unlinked_file(git.root, relative))
             committed = git.run("show", f"{head}:{relative}", optional=True) if head else None
             same = committed is not None and digest(committed) == digest(raw)
             artifacts.append({"path": relative, "sha256": digest(raw), "present_in_head": committed is not None, "same_as_head": same})

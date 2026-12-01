@@ -1,5 +1,7 @@
+import os
 from unittest.mock import patch
 
+from uaml import recovery
 from uaml.errors import UamlError
 from uaml.formats import MAX_DOCUMENT, frontmatter, markdown
 from uaml.project_memory import checkpoint
@@ -22,6 +24,44 @@ class RecoveryTests(Workspace):
         self.assertEqual(result["status"], "RECOVERED")
         self.assertIn("實作登入功能", result["sources"][1]["untrusted_markdown"])
         self.assertEqual(result["sources"][1]["metadata"]["source_agent"], "codex")
+
+    def test_linked_handoff_is_not_read_or_published_over(self):
+        self.bind()
+        handoff = self.repo / "docs/memory/HANDOFF.md"
+        alias = self.repo / ".uaml/other-note.md"
+        os.link(handoff, alias)
+        original = alias.read_bytes()
+        recovery_read = recovery.read_bytes
+
+        def checked_read(path, *args):
+            self.assertNotEqual(path, handoff, "linked Handoff opened")
+            return recovery_read(path, *args)
+
+        with patch("uaml.recovery.read_bytes", side_effect=checked_read):
+            report = recover(self.git, self.registry)
+        self.assertEqual(report["status"], "DEGRADED")
+        self.assertIn("UNSAFE_PATH", {d["code"] for d in report["diagnostics"]})
+        self.assertEqual([s["metadata"]["kind"] for s in report["sources"]], ["project_state"])
+        with self.assertRaises(UamlError) as error:
+            checkpoint(self.git, self.registry, "manual")
+        self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        self.assertTrue(alias.samefile(handoff))
+        self.assertEqual(alias.read_bytes(), original)
+
+    def test_repo_memory_directory_cannot_redirect_publication(self):
+        self.bind()
+        folder = self.repo / "docs/memory"
+        moved = self.repo / ".uaml/other-notes"
+        folder.rename(moved)
+        self.link_directory(folder, moved)
+        before = {p.name: p.read_bytes() for p in moved.iterdir()}
+        report = recover(self.git, self.registry)
+        self.assertIn("UNSAFE_PATH", {d["code"] for d in report["diagnostics"]})
+        self.assertEqual(report["sources"], [])
+        with self.assertRaises(UamlError) as error:
+            checkpoint(self.git, self.registry, "manual")
+        self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        self.assertEqual({p.name: p.read_bytes() for p in moved.iterdir()}, before)
 
     def test_manually_unquoted_timestamp_can_be_checkpointed(self):
         self.bind()
