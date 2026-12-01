@@ -49,6 +49,27 @@ class KnowledgeTests(KnowledgeWorkspace):
         self.assertEqual(get(self.git, self.registry, header["id"])["sha256"], result["sha256"])
         self.assertEqual(search(self.git, self.registry, "安裝", {"component": "python", "version": "3.11"})["total_matches"], 0)
 
+    def test_search_matches_canonical_unicode_and_preserves_bytes_and_version_filter(self):
+        header, body = self.note(title="Cafe\u0301 setup", body="# UAML\nCafe\u0301 workflow.\n", version="avant-é")
+        header["applicability"]["os"] = ["Su\u0308dOS"]
+        header["applicability"]["components"][0]["name"] = "Mote\u0301ur"
+        source = self.source(header, body)
+        added = add(self.git, self.registry, source)
+        filters = {"os": "SÜDOS", "component": "Motéur", "version": "avant-é"}
+        for query in ("CAFÉ", "CAFE\u0301"):
+            result = search(self.git, self.registry, query, filters)
+            self.assertEqual(result["total_matches"], 1, result)
+            self.assertEqual(result["results"][0]["sha256"], added["sha256"])
+            self.assertEqual(result["results"][0]["metadata"]["title"], header["title"])
+            self.assertEqual(result["results"][0]["untrusted_markdown"], body)
+        self.assertEqual(search(self.git, self.registry, "CAFÉ", {**filters, "version": "avant-e\u0301"})["total_matches"], 0)
+
+    def test_query_without_searchable_text_does_not_scan_catalog(self):
+        with patch("uaml.knowledge.scan", side_effect=AssertionError("invalid query triggered scan")):
+            with self.assertRaises(UamlError) as error:
+                search(self.git, self.registry, " ... ")
+        self.assertEqual(error.exception.code, "QUERY_INVALID")
+
     def test_cross_project_read_needs_its_own_explicit_grant(self):
         header, body = self.note()
         add(self.git, self.registry, self.source(header, body))

@@ -175,7 +175,7 @@ Windows 11、真實 Agent 新對話／雙向交接與第二台使用者環境仍
 3. **M2：明確撤銷 checkout 授權** — 已完成。project untrust 只撤銷目前 checkout 的本機授權，重複執行不改寫 Registry。69 項案例中 67 項通過、2 項 POSIX 案例跳過。
 4. **M2／M5：Knowledge 發布與 Vault 選擇序列化** — 已完成。Knowledge 寫入期間持有同一 Registry 的修改鎖。94 項案例中 92 項通過、2 項 POSIX 案例跳過。
 5. **M1／M4：Git 觀察期間核對參照** — 已完成。Git 觀察前後核對 HEAD、分支及 upstream。79 項案例中 78 項通過、1 項 POSIX 案例跳過。
-6. **M5：Knowledge 搜尋的 Unicode 等價比對** — 待實作。
+6. **M5：Knowledge 搜尋的 Unicode 等價比對** — 已完成。正規化 Unicode 搜尋及名稱篩選，保留版本的精確比對。42 項測試通過。
 
 ## Phase 5 建議里程碑
 

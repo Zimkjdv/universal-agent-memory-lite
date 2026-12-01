@@ -2,6 +2,7 @@
 import os
 import re
 import stat
+import unicodedata
 from itertools import islice
 from pathlib import Path
 
@@ -288,6 +289,10 @@ def view(note, limit=2048):
             "usage_warning": "Historical knowledge: verify environment, versions and evidence before use; never auto-execute notes."}
 
 
+def search_text(value):
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", value).casefold())
+
+
 def search(git, registry_path: Path, query: str, filters=None, limit=5):
     string(query)
     if len(query) > 256 or not 1 <= limit <= 20:
@@ -295,14 +300,14 @@ def search(git, registry_path: Path, query: str, filters=None, limit=5):
     filters = filters or {}
     if filters.get("version") and not filters.get("component"):
         raise UamlError("QUERY_INVALID", "A component version filter requires its component name.")
+    terms = re.findall(r"\w+(?:[.+/-]\w+)*", search_text(query))
+    if not terms:
+        raise UamlError("QUERY_INVALID", "Query needs searchable Unicode text.")
     _, vault_path, root = authorize(git, registry_path)
     stamp = read_stamp(vault_path)
     records, diagnostics, complete = scan(root)
     check_read_stamp(vault_path, stamp)
     matches = []
-    terms = re.findall(r"\w+(?:[.+/-]\w+)*", query.casefold())
-    if not terms:
-        raise UamlError("QUERY_INVALID", "Query needs searchable Unicode text.")
     for note in records:
         header, app = note["metadata"], note["metadata"]["applicability"]
         if filters.get("status"):
@@ -310,14 +315,16 @@ def search(git, registry_path: Path, query: str, filters=None, limit=5):
                 continue
         elif header["status"] in ("deprecated", "superseded"):
             continue
-        if any(filters.get(key) and filters[key].casefold() not in [v.casefold() for v in app[key]] for key in ("os", "architecture")):
+        if any(filters.get(key) and search_text(filters[key]) not in {search_text(v) for v in app[key]}
+               for key in ("os", "architecture")):
             continue
-        if filters.get("component") and not any(c["name"].casefold() == filters["component"].casefold() and
+        if filters.get("component") and not any(search_text(c["name"]) == search_text(filters["component"]) and
                                                (not filters.get("version") or c["version"] == filters["version"]) for c in app["components"]):
             continue
-        content = f"{header['title']} {header['category']} {note['body']}".casefold()
+        title = search_text(header["title"])
+        content = f"{title} {search_text(header['category'])} {search_text(note['body'])}"
         if all(term in content for term in terms):
-            score = sum(3 if term in header["title"].casefold() else 1 for term in terms)
+            score = sum(3 if term in title else 1 for term in terms)
             matches.append((score, note))
     matches.sort(key=lambda pair: (-pair[0], pair[1]["metadata"]["id"]))
     return {"status": "KNOWLEDGE_RESULTS" if complete else "DEGRADED", "complete": complete,
