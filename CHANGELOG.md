@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：發布套件的原始內容核對
+
+- 核對 wheel 模組與 sdist 來源檔的原始 bytes，並拒絕預期外的套件檔案與非標準封裝路徑。sdist 排除 docs/memory 專案記憶。
+
 ### Fixed — 2026-12-01：Windows 大量 Git 變更的指紋檢查
 
 - 將 index 查詢拆成 Windows 可處理的命令列批次，保留 Git 原有路徑與 stage 的排序。超過 2,048 個變更路徑時保留變更清單，內容指紋標為未確認。

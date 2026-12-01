@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
 import sys
 import tarfile
@@ -17,12 +18,19 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
+SDIST_REQUIRED_FILES = {
+    "pyproject.toml", "MANIFEST.in", "LICENSE", "README.md", "INSTALL.md", "ROADMAP.MD", "CHANGELOG.md",
+    "AGENTS.md", "AGENTS-MAINTENANCE.md", "REQUIREMENTS.md",
+    "examples/demo.py", "scripts/verify_distribution.py", "tests/support.py", "docs/MIGRATION-GUIDE.md",
+}
+SDIST_FILE_PATTERNS = ("src/uaml/*.py", "tests/*.py", "scripts/*.py", "docs/*.md", "examples/*.py", "examples/*.md")
+WHEEL_METADATA = {"METADATA", "WHEEL", "RECORD", "entry_points.txt", "top_level.txt", "licenses/LICENSE"}
 
 
 def safe_names(names):
     for name in names:
         path = PurePosixPath(name)
-        if (not path.parts or path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name or
+        if (not path.parts or path.as_posix() != name or path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name or
                 any(part in (".git", ".venv", ".uaml-local", "__pycache__") for part in path.parts)):
             raise ValueError("Unsafe/private archive path: " + name)
 
@@ -39,16 +47,21 @@ def audit_wheel(path, root=ROOT):
         safe_names(names)
         if len(names) != len(set(names)) or len(names) > 4096 or sum(i.file_size for i in archive.infolist()) > MAX_ARCHIVE_BYTES:
             raise ValueError("Duplicate/oversized wheel inventory.")
-        expected = {"uaml/" + source.name for source in (root / "src/uaml").glob("*.py")}
+        if any(i.is_dir() or stat.S_IFMT(i.external_attr >> 16) not in (0, stat.S_IFREG) for i in archive.infolist()):
+            raise ValueError("Wheel contains non-regular files.")
+        expected = {"uaml/" + source.name: source for source in (root / "src/uaml").glob("*.py")}
         actual = {name for name in names if name.startswith("uaml/")}
-        if actual != expected or any(not (name in expected or ".dist-info/" in name) for name in names):
+        if actual != set(expected):
             raise ValueError("Wheel is missing modules or contains unexpected payloads.")
+        for name, source in expected.items():
+            if archive.read(name) != source.read_bytes():
+                raise ValueError("Wheel module differs from the checkout: " + name)
         metadata_paths = [n for n in names if n.endswith(".dist-info/METADATA")]
         if len(metadata_paths) != 1:
             raise ValueError("Wheel must contain one metadata directory.")
         prefix = metadata_paths[0].removesuffix("METADATA")
-        if any(".dist-info/" in n and not n.startswith(prefix) for n in names):
-            raise ValueError("Unexpected additional wheel metadata directory.")
+        if set(names) - set(expected) != {prefix + name for name in WHEEL_METADATA}:
+            raise ValueError("Unexpected or missing wheel metadata file.")
         metadata = email.message_from_bytes(archive.read(metadata_paths[0]))
         if (metadata["Name"] != project["name"] or metadata["Version"] != project["version"] or
                 metadata["Requires-Python"] != project["requires-python"] or metadata["License-Expression"] != "MIT"):
@@ -65,6 +78,13 @@ def audit_wheel(path, root=ROOT):
     return project["version"]
 
 
+def sdist_sources(root):
+    files = {root / name for name in SDIST_REQUIRED_FILES}
+    for pattern in SDIST_FILE_PATTERNS:
+        files.update(path for path in root.glob(pattern) if path.is_file())
+    return {path.relative_to(root).as_posix(): path for path in files}
+
+
 def audit_sdist(path, root=ROOT):
     with tarfile.open(path, "r:gz") as archive:
         members = archive.getmembers()
@@ -74,15 +94,19 @@ def audit_sdist(path, root=ROOT):
         tops = {PurePosixPath(m.name).parts[0] for m in members}
         if len(tops) != 1 or len({m.name for m in members}) != len(members):
             raise ValueError("Source archive must have one unique root.")
-        names = {PurePosixPath(m.name).relative_to(next(iter(tops))).as_posix() for m in members}
-        required = {"pyproject.toml", "LICENSE", "README.md", "INSTALL.md", "ROADMAP.MD", "CHANGELOG.md",
-                    "examples/demo.py", "scripts/verify_distribution.py", "tests/support.py", "docs/MIGRATION-GUIDE.md"}
-        required |= {p.relative_to(root).as_posix() for p in (root / "src/uaml").glob("*.py")}
-        required |= {p.relative_to(root).as_posix() for p in (root / "tests").glob("*.py")}
-        if not required.issubset(names):
-            raise ValueError("Source archive omits code, tests, verification script or required guides.")
-        if any("registry.json" == PurePosixPath(name).name or ".uaml" in PurePosixPath(name).parts for name in names):
-            raise ValueError("Source archive contains machine-private UAML data.")
+        top = next(iter(tops))
+        files = {PurePosixPath(m.name).relative_to(top).as_posix(): m for m in members if m.isfile()}
+        sources = sdist_sources(root)
+        metadata = {"PKG-INFO", "setup.cfg"} | {
+            "src/universal_agent_memory_lite.egg-info/" + name
+            for name in ("PKG-INFO", "SOURCES.txt", "dependency_links.txt", "entry_points.txt", "requires.txt", "top_level.txt")
+        }
+        if not sources.keys() <= files.keys() or files.keys() - sources.keys() - metadata:
+            raise ValueError("Source archive has missing or unexpected files.")
+        for name, source in sources.items():
+            with archive.extractfile(files[name]) as stream:
+                if stream.read() != source.read_bytes():
+                    raise ValueError("Source archive file differs from the checkout: " + name)
 
 
 def run(command, cwd, env):

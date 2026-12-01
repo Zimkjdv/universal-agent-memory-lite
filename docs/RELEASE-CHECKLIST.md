@@ -15,7 +15,7 @@
 
 `build` 預設先建 sdist，再從該 sdist 建 wheel；本地 --no-isolation 使用已準備的 dev 環境。這可檢查是否漏掉建置必需檔案。[PyPA 建置說明](https://packaging.python.org/en/latest/tutorials/packaging-projects/) 提供格式背景。重跑前使用只含本次版本的一個 wheel／一個 tar.gz 的新目錄（可改 --outdir／--dist）；驗證器不清除既有成果或挑選模糊的多版本檔案。
 
-驗證器先檢查檔案路徑／大小／重複項、全部 uaml 模組、Name／Version／Requires-Python／runtime dependencies、MIT 授權原文、console entry point，以及 sdist 的程式碼／測試／指南。拒絕明顯機器私有目錄及 Registry 檔；這不是任意未知秘密的 DLP，也不是執行不可信套件的 sandbox。
+驗證器先檢查檔案路徑／大小／重複項、全部 uaml 模組、Name／Version／Requires-Python／runtime dependencies、MIT 授權原文、console entry point，以及 sdist 的程式碼／測試／指南。wheel 模組與 sdist 來源檔逐一比對目前 checkout 的原始 bytes，並拒絕指定清單以外的套件檔案。sdist 只收錄頂層 docs 指南，排除 docs/memory 的專案記憶。上傳前仍需審查來源本身的公開範圍。
 
 接著建立臨時 venv，停用 user site／PYTHONPATH／舊 UAML_HOME／pip index，僅從指定本地 wheelhouse 安裝 wheel 與 runtime。確認 uaml 的 module path 在新 venv、版本及 console script 正確，執行 pip check、隔離示範與完整測試。測試從 Repository 載入測試程式，uaml runtime 來自新 wheel；不使用 editable source。所有示範／Repo／Vault／Registry 為臨時 fixtures。
 

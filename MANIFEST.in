@@ -1,6 +1,7 @@
 include README.md INSTALL.md ROADMAP.MD CHANGELOG.md LICENSE
 include REQUIREMENTS.md AGENTS.md AGENTS-MAINTENANCE.md
-recursive-include docs *.md
+include docs/*.md
+prune docs/memory
 recursive-include examples *.py *.md
 recursive-include tests *.py
 recursive-include scripts *.py
