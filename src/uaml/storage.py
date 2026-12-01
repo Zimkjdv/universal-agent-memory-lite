@@ -63,6 +63,32 @@ def write(path: Path, data: bytes, expected: str | None, backups: Path | None = 
         raise
 
 
+def replacement_info(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError as exc:
+        raise UamlError("WRITE_CONFLICT", "The replace target is missing.") from exc
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise UamlError("UNSAFE_PATH", "Replace targets must be ordinary files with a single link.")
+    return info
+
+
+def read_replace_target(path, expected, original=None):
+    info = replacement_info(path)
+    if original is not None and not os.path.samestat(info, original):
+        raise UamlError("WRITE_CONFLICT", "The replace target was exchanged during preparation.")
+    try:
+        data = read_bytes(path)
+    except UamlError as exc:
+        if exc.code == "MEMORY_MISSING":
+            raise UamlError("WRITE_CONFLICT", "The replace target disappeared during preparation.") from exc
+        raise
+    if not os.path.samestat(info, replacement_info(path)) or digest(data) != expected:
+        raise UamlError("WRITE_CONFLICT", "The replace target changed; no overwrite performed.")
+    return data, info
+
+
 def _write(path, data, expected, backups, private):
     path.parent.mkdir(parents=True, exist_ok=True)
     old = None
@@ -74,13 +100,7 @@ def _write(path, data, expected, backups, private):
         else:
             raise UamlError("WRITE_CONFLICT", "The create target already exists; no overwrite performed.")
     else:
-        try:
-            old = read_bytes(path)
-        except UamlError as exc:
-            if exc.code != "MEMORY_MISSING":
-                raise
-        if old is None or digest(old) != expected:
-            raise UamlError("WRITE_CONFLICT", "The target changed; no overwrite performed.")
+        old, original = read_replace_target(path, expected)
     if old is not None and backups is not None:
         ensure_private_directory(backups)
         write(backups / f"{uuid4()}.bak", old, None, private=True)
@@ -100,8 +120,7 @@ def _write(path, data, expected, backups, private):
             except FileExistsError as exc:
                 raise UamlError("WRITE_CONFLICT", "Target appeared during creation.") from exc
         else:
-            if digest(read_bytes(path)) != expected:
-                raise UamlError("WRITE_CONFLICT", "Target changed during preparation.")
+            read_replace_target(path, expected, original)
             try:
                 os.replace(temporary, path)
             except PermissionError as exc:

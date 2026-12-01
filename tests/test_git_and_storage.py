@@ -183,6 +183,37 @@ class StorageTests(Workspace):
         self.assertEqual(target.read_bytes(), b"competing work")
         self.assertEqual(list(self.base.glob(".uaml-*.tmp")), [])
 
+    def test_replace_refuses_hardlinked_target_before_opening(self):
+        target = self.base / "target.md"
+        unrelated = self.base / "other.md"
+        unrelated.write_bytes(b"saved bytes")
+        os.link(unrelated, target)
+        with patch("uaml.storage.read_bytes", side_effect=AssertionError("linked target opened")):
+            with self.assertRaises(UamlError) as error:
+                write(target, b"new bytes", digest(b"saved bytes"))
+        self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        self.assertTrue(target.samefile(unrelated))
+        self.assertEqual(unrelated.read_bytes(), b"saved bytes")
+
+    def test_replace_preserves_a_new_file_even_with_the_same_bytes(self):
+        target = self.base / "target.md"
+        retired = self.base / "original.md"
+        target.write_bytes(b"same bytes")
+        fsync = os.fsync
+
+        def swap_after_staging(fd):
+            fsync(fd)
+            target.rename(retired)
+            target.write_bytes(b"same bytes")
+
+        with patch("uaml.storage.os.fsync", side_effect=swap_after_staging):
+            with self.assertRaises(UamlError) as error:
+                write(target, b"new bytes", digest(b"same bytes"))
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(target.read_bytes(), retired.read_bytes())
+        self.assertFalse(target.samefile(retired))
+        self.assertEqual(list(self.base.glob(".uaml-*.tmp")), [])
+
     def test_rewrite_has_original_backup(self):
         target = self.base / "note.md"
         backups = self.base / "backups"
