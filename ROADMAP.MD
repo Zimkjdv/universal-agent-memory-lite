@@ -31,7 +31,6 @@ Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作
 
 - [ ] **T01 新對話恢復**　核對 Windows 11／桌面及原生 shell 的正常接管路徑，留存來源 hash 與前後兩段對話。2026-11-14 的 CLI fixture 對話已歸檔。
 - [ ] **T02 雙向交接（暫緩）**　取得 Codex → Claude Code → Codex 三份快照，分別核對 Git、上一步成果與下一步。
-- [ ] **T14 降級**　核對壞 YAML／索引、部分缺檔與未知 Schema 時 resolve／recover／validate 的可讀來源、診斷及唯讀結果。
 - [ ] **T16 改名與 Fork**　以實際改名、Remote 變更及 GitHub Fork 核對搬遷保留 ID、未核准時零私人內容讀取、獨立 Fork 取得新 ID。
 
 ## 發布閘門

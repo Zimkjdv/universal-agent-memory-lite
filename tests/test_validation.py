@@ -36,6 +36,40 @@ class ValidationTests(Workspace):
         self.assertTrue(any(c["area"] == "handoff" and c["status"] == "VALID" for c in result["checks"]))
         self.assertTrue(any(c["area"] == "project_state" and c["status"] == "UNVERIFIED" for c in result["checks"]))
 
+    def test_cli_degradation_keeps_readable_memory_and_files_untouched(self):
+        state = self.repo / "docs/memory/PROJECT-STATE.md"
+        link = next((self.vault / "UAML/Projects").glob("*/PROJECT.md"))
+        header, body = frontmatter(state.read_bytes())
+        unknown_schema = markdown({**header, "schema_version": 99}, body)
+        cases = (
+            (link, b"---\nschema_version: [\n---\n", "MEMORY_CORRUPT", "MEMORY_CORRUPT", {"project_state", "handoff"}),
+            (state, None, "RESOLVED", "MEMORY_MISSING", {"handoff"}),
+            (state, unknown_schema, "RESOLVED", "SCHEMA_UNSUPPORTED", {"handoff"}),
+        )
+        command = [sys.executable, "-m", "uaml", "--repo", str(self.repo), "--registry", str(self.registry), "--json"]
+        for path, replacement, binding_status, code, readable in cases:
+            with self.subTest(code=code):
+                original = path.read_bytes()
+                try:
+                    if replacement is None:
+                        path.unlink()
+                    else:
+                        path.write_bytes(replacement)
+                    before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
+                    reports = {}
+                    for operation, status in (("resolve", binding_status), ("recover", "DEGRADED"),
+                                              ("validate", "VALIDATION_ISSUES")):
+                        result = subprocess.run(command + [operation], capture_output=True, timeout=20)
+                        reports[operation] = json.loads(result.stdout)
+                        self.assertEqual(reports[operation]["status"], status)
+                        self.assertEqual(result.returncode, 0 if status == "RESOLVED" else 1)
+                        if operation != "resolve" or status != "RESOLVED":
+                            self.assertIn(code, {d["code"] for d in reports[operation]["diagnostics"]})
+                    self.assertEqual({source["metadata"]["kind"] for source in reports["recover"]["sources"]}, readable)
+                    self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
+                finally:
+                    path.write_bytes(original)
+
     def test_validate_and_compact_share_section_boundaries(self):
         file = self.repo / "docs/memory/HANDOFF.md"
         header, body = frontmatter(file.read_bytes())

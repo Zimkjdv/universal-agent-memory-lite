@@ -130,6 +130,10 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T14 壞格式與缺檔降級（2026-12-01）
+
+Windows 10 在相同合成 checkout 分別建立壞 YAML 的 Vault 反向索引、缺失的 State、未知 schema_version 99。逐例執行 `resolve`、`recover`、`validate`，核對 `MEMORY_CORRUPT`、`MEMORY_MISSING`、`SCHEMA_UNSUPPORTED` 及對應退出碼。反向索引損壞時保留兩份 Repo 來源；State 缺失或 schema 不支援時保留 Handoff。檢查前後合成檔案集合與 bytes 一致。另驗證異常 Git index 與不完整 Knowledge 目錄，三項相關測試通過。
+
 ### T13 最小依賴及手動 Markdown 降級（2026-12-01）
 
 Windows 10、Python 3.12.10、Git 2.42.0.windows.2，從 sdist 建置 wheel 並核對兩份封裝內容，再由新 venv 在專案目錄外用 `pip --isolated install --no-index` 安裝 wheel。環境包含 pip、PyYAML 6.0.3、UAML 0.1.0.dev0，`pip check` 通過，module 來源在新 venv。隔離示範完成 Binding、讀取、`CHECKPOINT_SAVED`、`RECOVERED` 及過時降級。這組流程使用 Python、Git 與 PyYAML。
