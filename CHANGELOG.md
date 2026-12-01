@@ -6,6 +6,11 @@
 
 截至 2026-12-01，GitHub main 的 83 筆提交包含 80 個不同的路線圖版本，從 `roadmap.md` 到 `ROADMAP.MD`。原文以編號、狀態文字與里程碑表格記錄進度，沒有 Markdown 勾選框。以下將 19 輪 75 項及其他 8 筆提交逐筆列出。每個「驗收」只涵蓋該筆記錄的結果；歷史測試數採當時版本，平台限制與正式情境另見[驗收計畫](docs/ACCEPTANCE-TESTS.md)。
 
+### 2026-12-02
+
+- [x] **完成 M8 的開發版封裝預檢。**
+  - [x] 對 `aeb95f3` 四組 GitHub Actions 均取得 `DISTRIBUTION_VERIFIED`、離線安裝與 390 項測試紀錄。Windows 各 385 項通過、5 項跳過，Ubuntu 各 379 項通過、11 項跳過。[封裝雜湊與紀錄](docs/RELEASE-CHECKLIST.md#開發版封裝預檢2026-12-02)
+
 ### 2026-12-01
 
 - [x] **完成 MVP 與首版文件的發布審核。**
