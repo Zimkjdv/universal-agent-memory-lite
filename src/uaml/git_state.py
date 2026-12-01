@@ -80,13 +80,18 @@ class Git:
         except (UamlError, ValueError, UnicodeError):
             return {**evidence, "reason": "Commit history could not be verified safely."}
 
-    def observe(self, excluded=()):
+    def references(self):
         def decode(raw):
             return raw.decode("utf-8", errors="replace").strip() if raw is not None else None
 
-        head = decode(self.run("rev-parse", "--verify", "HEAD", optional=True))
-        branch = decode(self.run("symbolic-ref", "--quiet", "--short", "HEAD", optional=True))
-        upstream = decode(self.run("rev-parse", "--abbrev-ref", "@{upstream}", optional=True))
+        return {
+            "head": decode(self.run("rev-parse", "--verify", "HEAD", optional=True)),
+            "branch": decode(self.run("symbolic-ref", "--quiet", "--short", "HEAD", optional=True)),
+            "upstream": decode(self.run("rev-parse", "--abbrev-ref", "@{upstream}", optional=True)),
+        }
+
+    def observe(self, excluded=()):
+        references = self.references()
         raw = self.run("status", "--porcelain=v1", "-z", "--untracked-files=all")
         records = raw.decode("utf-8", errors="replace").split("\0")
         entries = []
@@ -144,10 +149,10 @@ class Git:
         if warning is None:
             fingerprint = digest(b"\0".join(parts))
         snapshot = {
-            "branch": branch, "head": head,
-            "object_format": decode(self.run("rev-parse", "--show-object-format")),
+            **references,
+            "object_format": self.run("rev-parse", "--show-object-format").decode("ascii").strip(),
             "working_tree": "conflicted" if any(e["status"] in conflicts for e in relevant) else ("dirty" if relevant else "clean"),
-            "upstream": upstream, "remote_freshness": "unknown",
+            "remote_freshness": "unknown",
             "working_tree_fingerprint": fingerprint,
         }
         return {"snapshot": snapshot, "changes": entries, "fingerprint_excluded": list(excluded),

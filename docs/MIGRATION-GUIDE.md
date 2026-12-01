@@ -15,6 +15,8 @@ uaml --repo . --json migration check --mode local --knowledge
 
 check 唯讀。MIGRATION_CHECKED exit 0 表示本次來源檢查未發現需處理問題；MIGRATION_REVIEW_REQUIRED exit 1 表示須先審查 diagnostics。它檢查身份、完整 checkpoint、必填章節、Git 與記憶差異、未完成本機 journal、疑似已追蹤的私有 Registry／artifact 路徑；不顯示筆記正文。與一般 recover 共用有界逐筆歷史證據，只含指定記憶／入口檔案的祖先提交可解釋保存前 HEAD 與目前 HEAD 不同；程式碼改過再還原、branch／working content 差異或未知歷史仍需核對。
 
+預檢用恢復時記錄的 commit ID 核對已提交的記憶檔及規則。完成前重新確認 HEAD、分支與 upstream 設定，GitHub 模式也核對本機 tracking ref 的 commit。若基準變動，回報 GIT_CHANGED_DURING_CHECK，請在 checkout 穩定後重跑。這是讀取前後的檢查，短暫改動後還原或工作樹中途編輯仍需人工核對。
+
 --knowledge 才使用既有 grant 掃描已授權 Knowledge，檢查關聯與 pending 狀態；省略時明示 NOT_REQUESTED，不代表知識完整或沒有未完成交易。知識掃描沿用 200 entries／16 MiB 上限，私有 checkpoint journal 預檢最多 1024 entries；超限或損壞會要求審查。
 
 ## GitHub Clone 模式的位元組保護

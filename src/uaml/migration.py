@@ -85,6 +85,15 @@ def check(git, registry_path, mode, include_knowledge=False):
     manifest, manifest_raw = load_project(git)
     recovery = recover(git, registry_path, body_limit=None)
     observation = recovery["git"]
+    baseline = {key: observation["snapshot"][key] for key in ("head", "branch", "upstream")}
+    head = baseline["head"]
+
+    def local_upstream_tip():
+        if mode == "github" and baseline["upstream"]:
+            return git.run("rev-parse", "--verify", "@{upstream}^{commit}", optional=True)
+        return None
+
+    tracking_tip = local_upstream_tip()
     checks, diagnostics = [], []
 
     def record(area, passed, code, message):
@@ -104,7 +113,7 @@ def check(git, registry_path, mode, include_knowledge=False):
     for relative in memory_paths:
         try:
             raw = manifest_raw if relative == ".uaml/project.yaml" else read_bytes(inside(git.root, relative))
-            committed = git.run("show", f"HEAD:{relative}", optional=True)
+            committed = git.run("show", f"{head}:{relative}", optional=True) if head else None
             same = committed is not None and digest(committed) == digest(raw)
             artifacts.append({"path": relative, "sha256": digest(raw), "present_in_head": committed is not None, "same_as_head": same})
             if mode == "github":
@@ -123,16 +132,14 @@ def check(git, registry_path, mode, include_knowledge=False):
                "This checkout depends on external Git metadata (for example a worktree); copying this folder alone is insufficient.")
     else:
         for relative, payload in RULES.items():
-            committed = git.run("show", f"HEAD:{relative}", optional=True)
+            committed = git.run("show", f"{head}:{relative}", optional=True) if head else None
             record(relative + "_rules", committed is not None and committed.replace(b"\r\n", b"\n") == payload,
                    "BYTE_RULES_UNVERIFIED", "Commit the reviewed UAML per-directory -text rules, or manually review existing custom attributes; byte hashes must survive checkout conversion.")
         attributes = git.run("check-attr", "-z", "text", "filter", "working-tree-encoding", "--", *memory_paths).decode("utf-8", errors="replace").split("\0")
         safe = all((attributes[i + 1] == "text" and attributes[i + 2] == "unset") or
                    (attributes[i + 1] != "text" and attributes[i + 2] in ("unspecified", "unset")) for i in range(0, len(attributes) - 1, 3))
         record("checkout_attributes", safe, "CHECKOUT_TRANSFORM", "Local attributes still enable conversion/filter/encoding for memory; inspect overrides before moving.")
-        upstream = observation["snapshot"]["upstream"]
-        ahead_behind = git.run("rev-list", "--left-right", "--count", "HEAD...@{upstream}", "--", optional=True) if upstream else None
-        record("local_tracking_ref", ahead_behind is not None and ahead_behind.split() == [b"0", b"0"], "PUSH_EVIDENCE_MISSING",
+        record("local_tracking_ref", bool(head and tracking_tip and tracking_tip.strip() == head.encode("ascii")), "PUSH_EVIDENCE_MISSING",
                "No matching local upstream evidence; review/push intended commits. This check never contacts the remote server.")
     try:
         pending = pending_checkpoints(registry_path, git, manifest["project"]["id"])
@@ -158,6 +165,9 @@ def check(git, registry_path, mode, include_knowledge=False):
             checks.append({"area": "knowledge", "status": "REVIEW"})
     else:
         checks.append({"area": "knowledge", "status": "NOT_REQUESTED"})
+    stable_refs = git.references() == baseline and local_upstream_tip() == tracking_tip
+    record("git_baseline", stable_refs, "GIT_CHANGED_DURING_CHECK",
+           "HEAD, branch or local upstream changed during preflight. Repeat the check on a stable checkout.")
     return {"status": "MIGRATION_CHECKED" if not diagnostics else "MIGRATION_REVIEW_REQUIRED", "mode": mode,
             "project_id": manifest["project"]["id"], **manifest["binding"], "checks": checks, "artifacts": artifacts,
             "git": {**observation, "changes": changes[:30], "change_count": len(changes), "truncated": len(changes) > 30},

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：移機預檢固定 Git 基準
+
+- 以開始時觀察的提交核對記憶檔、已提交規則和本機 upstream。回傳前再次核對 Git 參照，發現移動時要求重驗。
+
 ### Fixed — 2026-12-01：checkpoint 完成前核對整組檔案
 
 - checkpoint 和 repair 在 journal 標記完成前重驗 Binding、State、Handoff 與 checkpoint。若較早發布的檔案已被其他程序改寫，保留人工修改、原 journal 與待完成標記，並回報衝突。

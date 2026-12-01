@@ -65,6 +65,54 @@ class MigrationTests(Workspace):
         self.assertEqual(report["status"], "MIGRATION_CHECKED", report["diagnostics"])
         self.assertTrue(all(a["same_as_head"] for a in report["artifacts"]))
 
+    def test_preflight_keeps_commit_evidence_pinned_if_head_moves(self):
+        self.committed_source()
+        original_head = self.git_cmd("rev-parse", "HEAD").decode().strip()
+
+        def save_new_commit(*args, **kwargs):
+            report = recover(*args, **kwargs)
+            self.git_cmd("rm", "docs/memory/.gitattributes")
+            self.git_cmd("commit", "-m", "change rule during preflight")
+            return report
+
+        with patch("uaml.migration.recover", side_effect=save_new_commit):
+            report = migration.check(self.git, self.registry, "github")
+        self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
+        self.assertEqual(report["git"]["snapshot"]["head"], original_head)
+        checks = {item["area"]: item["status"] for item in report["checks"]}
+        self.assertEqual(checks["docs/memory/.gitattributes_rules"], "PASS")
+        self.assertEqual(checks["local_tracking_ref"], "PASS")
+        self.assertEqual(checks["git_baseline"], "REVIEW")
+        self.assertIn("GIT_CHANGED_DURING_CHECK", {d["code"] for d in report["diagnostics"]})
+
+    def test_preflight_refuses_branch_switch_at_same_commit(self):
+        self.committed_source()
+
+        def switch_checkout(*args, **kwargs):
+            report = recover(*args, **kwargs)
+            self.git_cmd("switch", "-c", "another-branch")
+            return report
+
+        with patch("uaml.migration.recover", side_effect=switch_checkout):
+            report = migration.check(self.git, self.registry, "local")
+        self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
+        self.assertEqual({d["code"] for d in report["diagnostics"]}, {"GIT_CHANGED_DURING_CHECK"})
+
+    def test_preflight_refuses_local_tracking_tip_moved_during_check(self):
+        self.committed_source()
+        pending_checkpoints = migration.pending_checkpoints
+
+        def move_tracking_ref(*args):
+            result = pending_checkpoints(*args)
+            earlier = self.git_cmd("rev-parse", "HEAD^").decode().strip()
+            self.git_cmd("update-ref", "refs/remotes/origin/main", earlier)
+            return result
+
+        with patch("uaml.migration.pending_checkpoints", side_effect=move_tracking_ref):
+            report = migration.check(self.git, self.registry, "github")
+        self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
+        self.assertEqual({d["code"] for d in report["diagnostics"]}, {"GIT_CHANGED_DURING_CHECK"})
+
     def test_real_clone_with_crlf_and_fresh_registry_preserves_binding_and_hashes(self):
         remote = self.committed_source()
         destination = self.base / "new-computer" / "clone"
