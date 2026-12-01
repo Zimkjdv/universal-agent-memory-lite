@@ -94,6 +94,7 @@ def load(path: Path, allow_missing=False):
 
 
 def update(path: Path, change):
+    """Apply a change under the Registry lock. False leaves it untouched."""
     require_private_registry(path)
     ensure_home(path)
     with lock(unlinked_file(path.parent, path.name + ".lock")):
@@ -104,7 +105,8 @@ def update(path: Path, change):
             if exc.code != "REGISTRY_MISSING":
                 raise
             old, value = None, empty()
-        change(value)
+        if change(value) is False:
+            return value
         if old is not None:
             value["revision"] += 1
         validate(value)

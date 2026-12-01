@@ -172,7 +172,7 @@ Windows 11、真實 Agent 新對話／雙向交接與第二台使用者環境仍
 
 1. **M3：覆寫前核對目標檔案身份** — 已完成。覆寫前核對檔案種類、身份與摘要。58 項案例中 56 項通過、2 項 POSIX 案例跳過。
 2. **M1／M7：拒絕 Windows 保留裝置路徑** — 已完成。新增上標數字 COM／LPT、CONIN$、CONOUT$ 與帶空白的裝置別名檢查。45 項測試通過。
-3. **M2：明確撤銷 checkout 授權** — 待實作。
+3. **M2：明確撤銷 checkout 授權** — 已完成。project untrust 只撤銷目前 checkout 的本機授權，重複執行不改寫 Registry。69 項案例中 67 項通過、2 項 POSIX 案例跳過。
 4. **M2／M5：Knowledge 發布與 Vault 選擇序列化** — 待實作。
 5. **M1／M4：Git 觀察期間核對參照** — 待實作。
 6. **M5：Knowledge 搜尋的 Unicode 等價比對** — 待實作。

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：明確撤銷 checkout 授權
+
+- 新增 project untrust，撤銷目前 checkout 在指定 Registry 的 Vault 與 Knowledge 授權。重複執行為唯讀結果，Repo 記憶與其他 checkout 的授權保留。
+
 ### Fixed — 2026-12-01：拒絕 Windows 保留裝置路徑
 
 - 可攜路徑在所有平台檢查 Windows 裝置名稱，涵蓋含副檔名、上標數字和 console 別名。

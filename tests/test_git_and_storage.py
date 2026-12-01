@@ -379,6 +379,14 @@ class CliTests(Workspace):
         finally:
             close(handle)
 
+    def test_cli_project_untrust_is_idempotent(self):
+        self.bind()
+        for expected in ("CHECKOUT_GRANT_REVOKED", "CHECKOUT_GRANT_ABSENT"):
+            result, data = self.cli("project", "untrust")
+            self.assertEqual(result.returncode, 0, data)
+            self.assertEqual(data["status"], expected)
+        self.assertEqual(self.cli("resolve")[1]["status"], "CHECKOUT_UNTRUSTED")
+
     def test_cli_missing_vault_register_does_not_create_directory(self):
         absent = self.base / "absent"
         process, result = self.cli("vault", "register", str(absent))

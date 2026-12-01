@@ -191,6 +191,8 @@ REPLICA_CONFLICT 表示目前可用副本內容不同；select 需精確 compari
 - 雛形只接受標準三個 docs/memory 路徑；自訂路徑尚未開放。
 - 讀寫限本機合作程序。新建私有 home 有受限權限保護，既有目錄保持原權限；非合作編輯競態仍待驗收。
 
+要撤銷目前 checkout 的 Vault 和 Knowledge 授權，在相同 Repo 與 Registry 上執行 `uaml project untrust`。再次執行會回報 CHECKOUT_GRANT_ABSENT。本機 Repo 已保存的記憶仍可讀取。
+
 ## 中斷 checkpoint 的安全復原
 
 若恢復回報 `CHECKPOINT_TRANSACTION_PENDING`，使用診斷中的 snapshot ID 與建立交易時的 Registry。舊版交易可從 Registry 同層 `transactions/<snapshot-id>.json` 找出 prepared journal。工具保存完整 before/after payload 後，將待完成 ID 寫入專案的 .uaml/checkpoint-pending.json，直到 Repo 記憶與 journal 都已完成才清除。此期間另一筆 checkpoint 或 Fork 會被拒絕。`repair` 只能補完這個已保存快照：

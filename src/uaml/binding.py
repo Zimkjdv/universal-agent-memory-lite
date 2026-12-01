@@ -64,6 +64,31 @@ def _trust(git: Git, registry_path: Path, knowledge_access="none"):
     return {"status": "TRUSTED", "project_id": manifest["project"]["id"], "access": "read", "scope": "project_link", "knowledge_access": knowledge_access}
 
 
+def untrust(git: Git, registry_path: Path):
+    require_local_registry(registry_path, git.root)
+    root = local_key(git.root)
+
+    def other_grants(value):
+        return [grant for grant in value["checkout_grants"] if local_key(Path(grant["repository_root"])) != root]
+
+    removed = False
+
+    def revoke(value):
+        nonlocal removed
+        remaining = other_grants(value)
+        removed = len(remaining) != len(value["checkout_grants"])
+        if removed:
+            value["checkout_grants"] = remaining
+        return removed
+
+    current = registry.load(registry_path, allow_missing=True)
+    if len(other_grants(current)) != len(current["checkout_grants"]):
+        with lock(unlinked_file(git.root, ".uaml/write.lock")):
+            registry.update(registry_path, revoke)
+    return {"status": "CHECKOUT_GRANT_REVOKED" if removed else "CHECKOUT_GRANT_ABSENT",
+            "repository_root": str(git.root)}
+
+
 def resolve_project(git: Git, registry_path: Path, check_replicas=True):
     """Return the resolution and the project snapshot used to authorize it."""
     manifest, raw = load_project(git)

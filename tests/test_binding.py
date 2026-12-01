@@ -5,7 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from uaml import binding, registry
-from uaml.binding import load_project, resolve, trust
+from uaml.binding import load_project, resolve, trust, untrust
 from uaml.errors import UamlError
 from uaml.formats import frontmatter, markdown, parse_yaml, yaml_bytes
 from uaml.git_state import Git
@@ -17,6 +17,28 @@ from .support import Workspace
 
 
 class BindingTests(Workspace):
+    def test_untrust_revokes_only_the_current_checkout_without_opening_vault(self):
+        self.bind()
+        trust(self.git, self.registry, "write")
+        other = self.base / "another checkout"
+        shutil.copytree(self.repo, other)
+        other_git = Git(other)
+        trust(other_git, self.registry, "read")
+        with patch("uaml.binding.verify_vault", side_effect=AssertionError("untrust accessed the Vault")):
+            self.assertEqual(untrust(self.git, self.registry)["status"], "CHECKOUT_GRANT_REVOKED")
+            before_retry = self.registry.read_bytes()
+            self.assertEqual(untrust(self.git, self.registry)["status"], "CHECKOUT_GRANT_ABSENT")
+        self.assertEqual(self.registry.read_bytes(), before_retry)
+        self.assertEqual(resolve(self.git, self.registry)["status"], "CHECKOUT_UNTRUSTED")
+        self.assertEqual(resolve(other_git, self.registry)["access"]["knowledge_access"], "read")
+        self.assertEqual(len(recover(self.git, self.registry)["sources"]), 2)
+
+    def test_untrust_of_missing_registry_does_not_create_it_or_a_lock_directory(self):
+        orphan = self.base / "missing home" / "registry.json"
+        self.assertEqual(untrust(self.git, orphan)["status"], "CHECKOUT_GRANT_ABSENT")
+        self.assertFalse(orphan.parent.exists())
+        self.assertFalse((self.repo / ".uaml").exists())
+
     def test_end_to_end_and_readonly_resolution(self):
         self.bind()
         before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}

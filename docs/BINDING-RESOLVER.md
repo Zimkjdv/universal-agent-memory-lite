@@ -35,7 +35,7 @@ resolve(repository_path, registry_path?, mode="read")
 
 1. 用 Git 識別 Root，支援子目錄與 worktree；無工作樹回報。
 2. 讀 Manifest，檢查大小、Schema、UUID、路徑、重複鍵。
-3. 檢查 checkout grant；未核准不讀私人記憶。
+3. 檢查 checkout grant；未核准不讀私人記憶。使用 uaml project untrust 可撤銷目前 checkout 的 Vault 與 Knowledge 授權。命令只修改指定的本機 Registry，並與目前 checkout 的寫入共用合作鎖。
 4. 只查 Registry 或使用者明確提供的候選，不掃描全磁碟。
 5. 檢查存在性、可讀性、路徑型態、canonical path 及連結邊界。
 6. 核對 Vault ID，不依名稱猜測。

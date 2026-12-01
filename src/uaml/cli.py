@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, registry
-from .binding import resolve, trust
+from .binding import resolve, trust, untrust
 from .errors import UamlError, file_access_error
 from .git_state import Git
 from .paths import registry_location, require_local_registry
@@ -81,6 +81,7 @@ def parser():
     init.add_argument("--name", required=True)
     approve = projects.add_parser("trust", help="approve this checkout; knowledge is disabled unless explicitly requested")
     approve.add_argument("--knowledge", choices=("none", "read", "write"), default="none")
+    projects.add_parser("untrust", help="revoke Vault and Knowledge access for this checkout")
     independent = projects.add_parser("fork", help="preview a new independent identity; never inherit old Vault grants")
     independent.add_argument("--name")
     independent.add_argument("--vault", dest="vault_id", help="explicit target Vault ID, never inferred")
@@ -184,6 +185,8 @@ def dispatch(args):
             if args.apply or args.expect_plan or not args.name or not args.vault_id:
                 raise UamlError("COMMAND_INVALID", "First preview with --name and --vault; then apply its --proposal and --expect-plan.")
             return forking.prepare(git, registry_path, args.name, args.vault_id)
+        if args.action == "untrust":
+            return untrust(git, registry_path)
         return trust(git, registry_path, args.knowledge)
     if args.command == "knowledge":
         if args.action == "supersede":
@@ -318,4 +321,4 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
     print(output)
-    return 0 if value["status"] in {"OK", "RESOLVED", "RECOVERED", "TRUSTED", "VAULT_INITIALIZED", "VAULT_REGISTERED", "PROJECT_INITIALIZED", "CHECKPOINT_SAVED", "REPAIR_PREVIEW", "REPAIR_NOT_NEEDED", "REPAIRED", "KNOWLEDGE_ADDED", "KNOWLEDGE_FOUND", "KNOWLEDGE_RESULTS", "KNOWLEDGE_DUPLICATE", "KNOWLEDGE_PROPOSED", "KNOWLEDGE_APPLIED", "KNOWLEDGE_ALREADY_APPLIED", "VALIDATED", "FORK_PREVIEW", "FORK_APPLIED", "FORK_ALREADY_APPLIED", "REPLICA_EQUIVALENT", "REPLICA_SELECTED", "NATIVE_ADAPTER_PREVIEW", "NATIVE_ADAPTER_INSTALLED", "NATIVE_ADAPTER_ALREADY_INSTALLED", "ADAPTER_PREVIEW", "ADAPTER_INSTALLED", "ADAPTER_ALREADY_INSTALLED", "SUPERSESSION_PREVIEW", "SUPERSESSION_APPLIED", "SUPERSESSION_ALREADY_APPLIED", "PERMISSIONS_RESTRICTED", "REGISTRY_INITIALIZED", "MIGRATION_CHECKED", "MIGRATION_RULES_PREVIEW", "MIGRATION_RULES_INSTALLED"} else 1
+    return 0 if value["status"] in {"OK", "RESOLVED", "RECOVERED", "TRUSTED", "CHECKOUT_GRANT_REVOKED", "CHECKOUT_GRANT_ABSENT", "VAULT_INITIALIZED", "VAULT_REGISTERED", "PROJECT_INITIALIZED", "CHECKPOINT_SAVED", "REPAIR_PREVIEW", "REPAIR_NOT_NEEDED", "REPAIRED", "KNOWLEDGE_ADDED", "KNOWLEDGE_FOUND", "KNOWLEDGE_RESULTS", "KNOWLEDGE_DUPLICATE", "KNOWLEDGE_PROPOSED", "KNOWLEDGE_APPLIED", "KNOWLEDGE_ALREADY_APPLIED", "VALIDATED", "FORK_PREVIEW", "FORK_APPLIED", "FORK_ALREADY_APPLIED", "REPLICA_EQUIVALENT", "REPLICA_SELECTED", "NATIVE_ADAPTER_PREVIEW", "NATIVE_ADAPTER_INSTALLED", "NATIVE_ADAPTER_ALREADY_INSTALLED", "ADAPTER_PREVIEW", "ADAPTER_INSTALLED", "ADAPTER_ALREADY_INSTALLED", "SUPERSESSION_PREVIEW", "SUPERSESSION_APPLIED", "SUPERSESSION_ALREADY_APPLIED", "PERMISSIONS_RESTRICTED", "REGISTRY_INITIALIZED", "MIGRATION_CHECKED", "MIGRATION_RULES_PREVIEW", "MIGRATION_RULES_INSTALLED"} else 1
