@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "project_id": "68b54436-59db-4d42-b530-d7e5913ab3fe",
+  "snapshot_id": "60271b8f-e507-4608-83fa-27f8a9b4b954",
+  "updated_at": "2026-12-01T14:45:33Z",
+  "files": {
+    "docs/memory/PROJECT-STATE.md": "74abde6915b1cb5b2382926695c85c382da8e34cacab60052d9aaedc0b23e733",
+    "docs/memory/HANDOFF.md": "83a350c193a6d041756c5f42ac9598c1c8c1e0929d566b897fc262c872b20d8a"
+  }
+}

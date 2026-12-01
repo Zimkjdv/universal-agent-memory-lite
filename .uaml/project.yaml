@@ -1,0 +1,15 @@
+schema_version: 1
+kind: uaml_project
+revision: 1
+project:
+  id: 68b54436-59db-4d42-b530-d7e5913ab3fe
+  name: Synthetic T03 fixture
+binding:
+  vault_id: 040e079a-09cd-4d2f-bed8-37b911fa3c32
+  project_memory_id: e43a615f-476a-4908-baea-9540e0547117
+memory:
+  authority: repository
+  project_state: docs/memory/PROJECT-STATE.md
+  handoff: docs/memory/HANDOFF.md
+  checkpoint: docs/memory/checkpoint.json
+extensions: {}
