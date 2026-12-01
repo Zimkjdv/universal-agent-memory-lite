@@ -42,28 +42,54 @@ UAML 不宣稱恢復未保存的對話、推理、檔案或完整執行環境。
 
 Local-first 指 UAML 的儲存、解析與搜尋在本機進行；雲端 Agent 閱讀內容仍受該供應商的資料處理機制影響。
 
+## 專案檔案架構
+
+以下列出 UAML 原始碼庫的主要路徑。`project init` 在使用者專案建立的 `.uaml/project.yaml` 與 `docs/memory/`，以及 Vault 內的資料配置，另見[使用者資料結構](docs/ARCHITECTURE.md#建議使用者資料結構)。
+
+```text
+.
+├── README.md                    專案概覽與文件入口
+├── INSTALL.md                   安裝、CLI 試用與命令說明
+├── guide.md                     Web UI 操作指南
+├── start.bat                    Windows 背景啟動 Web UI
+├── stop.bat                     Windows 停止背景 Web UI
+├── ROADMAP.MD                   里程碑、待辦與發布條件
+├── CHANGELOG.md                 已完成的變更
+├── AGENTS.md                    Agent 在此專案的工作規則
+├── REQUIREMENTS.md              需求有歧義時使用的釐清程序
+├── AGENTS-MAINTENANCE.md        工作規則的維護方式
+├── docs/                        產品規格、設計、操作指南與驗收紀錄
+├── src/uaml/                    Python 套件（下列為主要入口）
+│   ├── cli.py                   uaml 命令入口
+│   ├── __main__.py              python -m uaml 入口
+│   ├── web.py                   本機 Web 服務
+│   ├── web_actions.py           Web UI 操作處理
+│   └── web_assets/              瀏覽器介面 HTML、CSS 與 JavaScript
+├── tests/                       依功能分檔的 unittest 測試
+├── examples/                    可執行的 demo.py 與知識筆記範本
+├── prompts/                     程式碼審查與清理用提示詞
+├── scripts/                     啟動與發布工具
+│   ├── web_ui.py                Windows Web UI 背景服務管理
+│   └── verify_distribution.py  驗證發行檔內容與離線安裝
+├── .github/workflows/ci.yml     持續整合流程
+├── pyproject.toml               套件資訊、依賴與 CLI 入口設定
+├── MANIFEST.in                  原始碼發行檔（sdist）收錄規則
+└── LICENSE                      MIT 授權
+```
+
+在 `src/uaml/` 追蹤功能時，專案與 Vault 綁定可從 `binding.py`、`registry.py` 讀起；記憶保存與恢復看 `project_memory.py`、`recovery.py`；共用知識的搜尋、去重與修訂看 `knowledge.py`、`dedup.py`、`proposals.py`。
+
 ## 文件導覽
 
-| 文件 | 內容 |
+| 想做什麼 | 從哪裡開始 |
 | --- | --- |
-| [Roadmap](ROADMAP.MD) | Phase 1–7、MVP 順序與批准閘門 |
-| [Changelog](CHANGELOG.md) | 真正已完成的變更，與未發布狀態 |
-| [雛形安裝與試用](INSTALL.md) | 本地安裝、一次性示範、命令與已知限制 |
-| [Web UI 使用指南](guide.md) | 從瀏覽器操作專案記憶、知識庫、Vault 授權與維護工具 |
-| [Codex／Claude 接管指南](docs/AGENT-GUIDE.md) | 最小適配入口、手動啟用、新對話及雙向交接 |
-| [跨電腦遷移指南](docs/MIGRATION-GUIDE.md) | 來源預檢、Git 換行保護、Clone／本地複製與新機定位 |
-| [建置與發布檢查](docs/RELEASE-CHECKLIST.md) | wheel／sdist、離線安裝驗證、CI 及正式版本閘門 |
-| [產品需求](docs/PRODUCT-REQUIREMENTS.md) | 功能、非功能需求、範圍與非目標 |
-| [研究報告](docs/RESEARCH.md) | 固定版本的 Obsidian Mind 原始碼與官方能力研究 |
-| [架構](docs/ARCHITECTURE.md) | 權威來源、模組、Git 核對、搜尋與去重 |
-| [資料格式](docs/DATA-SCHEMAS.md) | Manifest、Registry、記憶與知識格式草案 |
-| [Binding Resolver](docs/BINDING-RESOLVER.md) | 解析流程、授權、移機、Fork 與錯誤狀態 |
-| [安全與風險](docs/SECURITY-AND-RISKS.md) | 安全寫入、並行、隱私及保證範圍 |
-| [實作計畫](docs/IMPLEMENTATION-PLAN.md) | 建議技術、模組、安裝與驗證方式 |
-| [驗收計畫](docs/ACCEPTANCE-TESTS.md) | 16 項正式驗收的條件、步驟及證據 |
-| [待決策事項](docs/DECISIONS.md) | 已確認邊界與待批准設計 |
-
-根目錄既有 [REQUIREMENTS.md](REQUIREMENTS.md) 是需求釐清程序，不是 UAML 產品需求；請以 `docs/PRODUCT-REQUIREMENTS.md` 閱讀產品規格。
+| 安裝並試用 | 依[安裝指南](INSTALL.md)跑第一次示範，或依 [Web UI 指南](guide.md)從瀏覽器操作。 |
+| 交接工作或換電腦 | 新對話接手看 [Codex／Claude 接管指南](docs/AGENT-GUIDE.md)；換機、Clone 或複製本地資料夾看[遷移指南](docs/MIGRATION-GUIDE.md)。 |
+| 確認產品範圍與進度 | [產品需求](docs/PRODUCT-REQUIREMENTS.md)定義功能與驗收目標，[Roadmap](ROADMAP.MD)追蹤剩餘工作，[Changelog](CHANGELOG.md)記錄已完成的變更。 |
+| 理解設計與資料 | 從[架構](docs/ARCHITECTURE.md)掌握 Repository、Vault 與 Registry 的分工，再查[資料格式](docs/DATA-SCHEMAS.md)、[綁定解析流程](docs/BINDING-RESOLVER.md)或[安全與風險](docs/SECURITY-AND-RISKS.md)。 |
+| 追溯設計或參與開發 | [研究報告](docs/RESEARCH.md)整理上游能力，[決策紀錄](docs/DECISIONS.md)區分已確認與待定事項，[實作計畫](docs/IMPLEMENTATION-PLAN.md)列出開發順序與測試策略。 |
+| 驗收或準備發布 | [驗收計畫與紀錄](docs/ACCEPTANCE-TESTS.md)列出 16 項情境及證據；[發布檢查表](docs/RELEASE-CHECKLIST.md)涵蓋建置、CI 與離線安裝。 |
+| 以 Agent 維護此專案 | 從[專案工作規則](AGENTS.md)開始；遇到需求歧義時使用[需求釐清程序](REQUIREMENTS.md)，調整長期規則時參考[規則維護指南](AGENTS-MAINTENANCE.md)。 |
 
 ## 安裝與使用狀態
 
@@ -80,7 +106,7 @@ python -m venv .venv
 3. 更新 State／Handoff 的正文，以 `checkpoint` 保存，再以 `recover` 或 `recover --compact` 讀回。[保存與恢復](INSTALL.md#保存與恢復)
 4. `project trust --knowledge none` 保留反向專案索引的讀取授權並關閉 Knowledge 存取。`project untrust` 撤銷目前 checkout 的索引及 Knowledge 授權，本地 Repository 已保存的記憶仍可讀取。[撤銷授權](INSTALL.md#撤銷授權)
 
-啟動 `uaml --repo . web` 即可從本機瀏覽器操作目前 checkout。使用自訂 Registry 時，把 `--registry` 放在 `web` 前面。[Web UI 使用指南](guide.md)
+Windows 安裝完成後，雙擊 `start.bat` 即可在背景啟動 Web UI 並開啟瀏覽器，雙擊 `stop.bat` 停止。也可用 `uaml --repo . web` 指定 checkout，使用自訂 Registry 時把 `--registry` 放在 `web` 前面。[Web UI 使用指南](guide.md)
 
 `uaml --help` 列出所有命令群組，包括 `vault`、`project`、`knowledge`、`registry`、`migration`、`adapter`、`doctor`、`resolve`、`validate`、`checkpoint`、`recover`、`repair`、`web`。唯讀 `validate --knowledge` 可檢查已授權的知識關聯。Repair 與 Fork 的套用需要預覽產生的 `plan_hash`。
 

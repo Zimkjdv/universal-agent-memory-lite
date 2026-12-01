@@ -146,13 +146,18 @@ class WebHandler(BaseHTTPRequestHandler):
             self.reply(200, {"ok": result["status"] in SUCCESS_STATUSES, "result": result})
 
 
-def serve(repo, registry, port=8765):
+def serve(repo, registry, port=8765, *, stop_requested=None):
     try:
         with WebServer(repo, registry, port) as server:
             # URL fragments are available to the browser script and stay out of HTTP requests.
             print(f"UAML Web UI: http://127.0.0.1:{server.server_port}/#session={server.token}", flush=True)
             try:
-                server.serve_forever()
+                if stop_requested is None:
+                    server.serve_forever()
+                else:
+                    server.timeout = 0.25
+                    while not stop_requested():
+                        server.handle_request()
             except KeyboardInterrupt:
                 pass
     except OSError as exc:

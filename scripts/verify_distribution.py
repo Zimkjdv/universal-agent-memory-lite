@@ -26,6 +26,7 @@ WEB_PACKAGE_FILES = {"web_assets/index.html", "web_assets/app.css", "web_assets/
 SDIST_REQUIRED_FILES = {
     "pyproject.toml", "MANIFEST.in", "LICENSE", "README.md", "INSTALL.md", "guide.md", "ROADMAP.MD", "CHANGELOG.md",
     "AGENTS.md", "AGENTS-MAINTENANCE.md", "REQUIREMENTS.md",
+    "start.bat", "stop.bat", "scripts/web_ui.py",
     "examples/demo.py", "scripts/verify_distribution.py", "tests/support.py", "docs/MIGRATION-GUIDE.md",
 } | {"src/uaml/" + name for name in WEB_PACKAGE_FILES}
 SDIST_FILE_PATTERNS = ("src/uaml/*.py", "tests/*.py", "scripts/*.py", "docs/*.md", "examples/*.py", "examples/*.md")

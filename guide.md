@@ -4,6 +4,16 @@ UAML Web UI 為單一 Git checkout 提供瀏覽器操作介面，沿用 CLI 的 
 
 ## 安裝與啟動
 
+### Windows 批次檔
+
+先將 UAML 安裝到這份專案的 `.venv`。[Windows 安裝](INSTALL.md#windows-本地安裝)
+
+- 雙擊 `start.bat`，在背景啟動這份 checkout 的 Web UI，並以預設瀏覽器開啟。啟動時會選擇 `127.0.0.1` 上可用的連接埠。
+- 雙擊 `stop.bat`，讓同一份 checkout 的背景服務完成處理中的請求後關閉。要取得新的工作階段網址，可先停止再啟動。
+- 從終端機執行 `.\start.bat --no-browser` 可印出完整工作階段網址。
+
+### 從終端機啟動
+
 安裝 Python 3.11 以上與 Git。從 UAML 原始碼目錄執行下列 PowerShell 指令，將 `D:\Projects\MyRepo` 換成要操作的 Git 專案。若已安裝 UAML，可直接使用 `uaml` 指令。
 
 ```powershell
@@ -57,7 +67,7 @@ Git checkout 至少要有一次提交。首次設定或重新定位請使用 **V
 
 | 現象 | 處理方法 |
 | --- | --- |
-| 網頁無法開啟或工作階段失效 | 確認終端機仍在執行，從終端機再次開啟目前服務印出的完整網址。每次啟動都會產生新的工作階段金鑰。 |
+| 網頁無法開啟或工作階段失效 | 使用批次檔時先執行 `stop.bat`，再以 `start.bat` 開啟新工作階段。使用 CLI 時，從終端機開啟目前服務印出的完整網址。 |
 | 找不到有效綁定 | 從 **診斷工作區** 檢查 Git、路徑與 Registry，再從 **檢查專案綁定** 檢查 Vault 是否已註冊或移動。 |
 | Knowledge 存取被拒 | 重新核對目前 checkout 與 Vault，再依操作需要選擇唯讀或讀寫授權。 |
 | 快照過時或完整性待核對 | 對照目前 Git 與磁碟上的 Markdown。確認內容後再保存 Checkpoint。 |
