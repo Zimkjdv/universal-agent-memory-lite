@@ -75,6 +75,20 @@ def audit_wheel_record(archive, record_path):
         raise ValueError("Wheel RECORD is missing paths from the archive.")
 
 
+def audit_entry_points(payload, scripts):
+    entry = configparser.ConfigParser(interpolation=None, delimiters=("=",))
+    entry.optionxform = str
+    try:
+        entry.read_string(payload.decode("utf-8"))
+    except configparser.Error as exc:
+        raise ValueError("Wheel entry point metadata is malformed.") from exc
+    if entry.defaults() or entry.sections() != ["console_scripts"]:
+        raise ValueError("Wheel entry point groups differ from the declared console scripts.")
+    actual = {name: re.sub(r"[ \t]*:[ \t]*", ":", value) for name, value in entry.items("console_scripts")}
+    if actual != scripts or actual.get("uaml") != "uaml.cli:main":
+        raise ValueError("Wheel entry point names or targets differ from the project configuration.")
+
+
 def audit_wheel(path, root=ROOT):
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     with zipfile.ZipFile(path) as archive:
@@ -116,10 +130,7 @@ def audit_wheel(path, root=ROOT):
             raise ValueError("Wheel runtime dependencies differ from the approved project dependencies.")
         if archive.read(prefix + "licenses/LICENSE") != (root / "LICENSE").read_bytes():
             raise ValueError("Wheel license text differs from the repository license.")
-        entry = configparser.ConfigParser()
-        entry.read_string(archive.read(prefix + "entry_points.txt").decode("utf-8"))
-        if not entry.has_option("console_scripts", "uaml") or entry.get("console_scripts", "uaml") != "uaml.cli:main":
-            raise ValueError("Missing installed uaml console entry point.")
+        audit_entry_points(archive.read(prefix + "entry_points.txt"), project.get("scripts", {}))
     return project["version"]
 
 

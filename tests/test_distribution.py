@@ -11,7 +11,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-from scripts.verify_distribution import (ROOT, audit_sdist, audit_wheel, audit_wheel_record, requirement,
+from scripts.verify_distribution import (ROOT, audit_entry_points, audit_sdist, audit_wheel, audit_wheel_record, requirement,
                                          safe_names, sdist_sources, verify)
 
 
@@ -65,7 +65,8 @@ class DistributionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="uaml-wheel-metadata-") as folder:
             root = Path(folder)
             (root / "pyproject.toml").write_text(
-                '[project]\nname = "fixture-package"\nversion = "1.2.0"\nrequires-python = ">=3.11"\ndependencies = []\n',
+                '[project]\nname = "fixture-package"\nversion = "1.2.0"\nrequires-python = ">=3.11"\ndependencies = []\n'
+                '[project.scripts]\nuaml = "uaml.cli:main"\n',
                 encoding="utf-8",
             )
             (root / "LICENSE").write_bytes(b"fixture license")
@@ -93,6 +94,24 @@ class DistributionTests(unittest.TestCase):
                     else:
                         with self.assertRaisesRegex(ValueError, diagnostic):
                             audit_wheel(package, root)
+
+    def test_entry_points_match_the_entire_declared_inventory(self):
+        scripts = {"uaml": "uaml.cli:main"}
+        expected = b"[console_scripts]\nuaml = uaml.cli:main\n"
+        audit_entry_points(expected, scripts)
+        audit_entry_points(expected.replace(b":", b" : "), scripts)
+        invalid = (
+            expected + b"extra = uaml.cli:main\n",
+            expected + b"[gui_scripts]\nextra = uaml.cli:main\n",
+            expected + b"[fixture.plugins]\nplugin = uaml.cli\n",
+            expected.replace(b"uaml =", b"UAML ="),
+            expected.replace(b"cli:main", b"cli:other"),
+            expected + b"uaml = uaml.cli:main\n",
+            b"[DEFAULT]\nuaml = uaml.cli:main\n[console_scripts]\n",
+        )
+        for payload in invalid:
+            with self.subTest(payload=payload), self.assertRaisesRegex(ValueError, "Wheel entry point"):
+                audit_entry_points(payload, scripts)
 
     def test_record_checks_cover_hash_size_inventory_and_self_entry(self):
         module = "uaml/cli.py"
