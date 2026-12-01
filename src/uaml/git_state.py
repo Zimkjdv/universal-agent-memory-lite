@@ -21,6 +21,14 @@ def memory_history_paths(manifest):
             *(manifest["memory"][key] for key in ("project_state", "handoff", "checkpoint"))}
 
 
+def same_worktree_file(original, current):
+    return (stat.S_ISREG(current.st_mode) and current.st_nlink == 1
+            and not getattr(current, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            and os.path.samestat(original, current)
+            and original.st_size == current.st_size
+            and original.st_mtime_ns == current.st_mtime_ns)
+
+
 class Git:
     def __init__(self, path: Path):
         self.cwd = path.resolve()
@@ -179,14 +187,24 @@ class Git:
                 try:
                     info = target.lstat()
                 except FileNotFoundError:
-                    continue  # Status and index entries still describe deletions.
+                    if "D" in item["status"]:
+                        continue  # Status and index entries still describe deletions.
+                    warning = "A changed path disappeared before it could be fingerprinted."
+                    break
                 if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
                         or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
                     warning = "Fingerprint excludes links, submodules and other non-regular paths."
                     break
                 budget = min(MAX_WORKTREE_FILE_BYTES, MAX_WORKTREE_BYTES - total)
                 with target.open("rb") as stream:
+                    if not same_worktree_file(info, os.fstat(stream.fileno())):
+                        warning = "A changed file was replaced or modified during fingerprinting."
+                        break
                     content = stream.read(budget + 1)
+                    stable = same_worktree_file(info, os.fstat(stream.fileno()))
+                if not stable or not same_worktree_file(info, target.lstat()):
+                    warning = "A changed file was replaced or modified during fingerprinting."
+                    break
                 if len(content) > budget:
                     warning = "Fingerprint budget exceeded; inspect changed content separately."
                     break

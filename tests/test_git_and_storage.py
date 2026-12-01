@@ -161,6 +161,56 @@ class GitTests(Workspace):
         self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
         self.assertIsNotNone(report["fingerprint_warning"])
 
+    def test_swapped_worktree_file_is_not_read_for_fingerprint(self):
+        path = self.repo / "changed.txt"
+        retired = self.base / "retired.txt"
+        path.write_bytes(b"original")
+        open_file = Path.open
+        opened = []
+
+        def open_after_swap(target, *args, **kwargs):
+            if target == path:
+                path.rename(retired)
+                with open_file(path, "wb") as replacement:
+                    replacement.write(b"different file")
+                stream = open_file(path, *args, **kwargs)
+                stream.read = lambda *args: self.fail("replacement content was read")
+                opened.append(target)
+                return stream
+            return open_file(target, *args, **kwargs)
+
+        with patch.object(Path, "open", open_after_swap):
+            report = self.git.observe()
+        self.assertEqual(opened, [path])
+        self.assertEqual(report["snapshot"]["working_tree"], "dirty")
+        self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
+        self.assertIn("replaced or modified", report["fingerprint_warning"])
+
+    def test_content_modified_during_read_produces_no_fingerprint(self):
+        path = self.repo / "changed.txt"
+        path.write_bytes(b"original")
+        open_file = Path.open
+
+        def open_for_change(target, *args, **kwargs):
+            stream = open_file(target, *args, **kwargs)
+            if target == path:
+                read = stream.read
+
+                def read_then_change(size):
+                    content = read(size)
+                    with open_file(path, "ab") as modification:
+                        modification.write(b" changed")
+                    return content
+
+                stream.read = read_then_change
+            return stream
+
+        with patch.object(Path, "open", open_for_change):
+            report = self.git.observe()
+        self.assertEqual(path.read_bytes(), b"original changed")
+        self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
+        self.assertIn("replaced or modified", report["fingerprint_warning"])
+
     def test_worktree_content_uses_only_remaining_budget_plus_one_byte(self):
         for name in ("a.txt", "b.txt"):
             (self.repo / name).write_bytes(b"abc")
