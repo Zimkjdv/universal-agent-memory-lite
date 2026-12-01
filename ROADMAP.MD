@@ -6,8 +6,6 @@
 
 Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作計畫。Phase 5 目前有可用雛形，Phase 6 要核對正式驗收，Phase 7 要完成文件與發布。下列里程碑保留原出口；審核可引用既有測試及歷史交付，只需補缺口。[實作計畫](docs/IMPLEMENTATION-PLAN.md) · [決策清單](docs/DECISIONS.md)
 
-- [ ] **M2　Registry、可攜 Binding 與 checkout grant。**
-  - [ ] 驗收：在目標環境核對搬遷、多候選、錯 ID、撤權與 Fork 拒讀，包含註冊／搬遷的 CLI 回歸。
 - [ ] **M3　並行寫入、checkpoint 與安全復原。**
   - [ ] 驗收：核對並行、中斷、替換失敗及續做的目標內容與備份；保留人工編輯。記錄既有私有目錄的 ACL 處理決策與尚未量測的斷電／裝置故障邊界。現有證據涵蓋程序終止與新建私有資料的權限。
 - [ ] **M4　State、Handoff 與 Git 實況核對。**
