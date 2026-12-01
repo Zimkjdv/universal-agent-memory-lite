@@ -170,11 +170,17 @@ class MigrationTests(Workspace):
             self.assertEqual((self.repo / relative).read_bytes(), (destination / relative).read_bytes())
 
     def test_local_copy_keeps_staged_unstaged_and_untracked_files(self):
+        self.committed_source()
+        (self.repo / "local-only.txt").write_text("committed locally\n", encoding="utf-8")
+        self.git_cmd("add", "local-only.txt")
+        self.git_cmd("commit", "-m", "keep a local-only commit")
+        head = self.git_cmd("rev-parse", "HEAD")
+        self.assertEqual(self.git_cmd("rev-list", "--count", "@{upstream}..HEAD").strip(), b"1")
         (self.repo / "app.py").write_text("staged\n", encoding="utf-8")
         self.git_cmd("add", "app.py")
         (self.repo / "app.py").write_text("unstaged\n", encoding="utf-8")
         (self.repo / "新工作.txt").write_text("untracked", encoding="utf-8")
-        checkpoint(self.git, self.registry, "claude-code")
+        saved = checkpoint(self.git, self.registry, "manual")
         status = self.git_cmd("status", "--porcelain=v1", "-z")
         destination = self.base / "copied-project"
         new_vault = self.base / "copied-vault"
@@ -184,8 +190,26 @@ class MigrationTests(Workspace):
         registry.register(new_registry, new_vault)
         new_git = Git(destination)
         trust(new_git, new_registry)
+
+        def hashes():
+            return {path: digest(path.read_bytes()) for path in self.base.rglob("*") if path.is_file()}
+
+        before = hashes()
         result = migration.check(new_git, new_registry, "local")
         self.assertEqual(result["status"], "MIGRATION_CHECKED", result["diagnostics"])
+        command = [sys.executable, "-m", "uaml", "--repo", str(destination), "--registry", str(new_registry),
+                   "--json", "recover"]
+        restored = json.loads(subprocess.run(command, capture_output=True, check=True).stdout)
+        self.assertEqual(restored["status"], "RECOVERED")
+        self.assertEqual(restored["git"]["snapshot"]["head"], head.decode("ascii").strip())
+        self.assertEqual(restored["git"]["remote_freshness"], "unknown")
+        changes = {item["path"]: item["status"] for item in restored["git"]["changes"]}
+        self.assertEqual(changes["app.py"], "MM")
+        self.assertEqual(changes["新工作.txt"], "??")
+        self.assertEqual({source["metadata"]["snapshot_id"] for source in restored["sources"]}, {saved["snapshot_id"]})
+        # Check UAML's reads before git status can refresh the copied index.
+        self.assertEqual(before, hashes())
+        self.assertEqual(self.git_cmd("rev-list", "--count", "@{upstream}..HEAD", cwd=destination).strip(), b"1")
         self.assertEqual(status, self.git_cmd("status", "--porcelain=v1", "-z", cwd=destination))
         self.assertEqual(self.git_cmd("show", ":app.py"), self.git_cmd("show", ":app.py", cwd=destination))
         self.assertEqual((destination / "新工作.txt").read_text(encoding="utf-8"), "untracked")

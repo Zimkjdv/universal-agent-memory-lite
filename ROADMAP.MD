@@ -31,7 +31,6 @@ Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作
 
 - [ ] **T01 新對話恢復**　核對 Windows 11／桌面及原生 shell 的正常接管路徑，留存來源 hash 與前後兩段對話。2026-11-14 的 CLI fixture 對話已歸檔。
 - [ ] **T02 雙向交接（暫緩）**　取得 Codex → Claude Code → Codex 三份快照，分別核對 Git、上一步成果與下一步。
-- [ ] **T04 本地 Repo 恢復**　核對有未推送提交及 staged／unstaged／untracked 的本地複本；恢復後分類與 hash 一致，遠端新鮮度明示未知。
 - [ ] **T05 自動 Binding**　在已核准 checkout 的不同子目錄重複解析，核對相同 IDs、無重複詢問路徑與唯讀前後快照。
 - [ ] **T06 Vault 搬遷**　移動已註冊的 Vault 後從 CLI 重新定位並恢復，核對 Registry 的新位置與未變的可攜 IDs。
 - [ ] **T07 Vault 異常**　核對不存在、錯 ID、多候選、記憶缺失、ACL 拒絕、分歧副本六種診斷與前後快照。

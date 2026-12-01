@@ -130,6 +130,12 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T04 本地 Repository 恢復（2026-12-01）
+
+在 Windows 10 build 19045、Python 3.12.10、Git 2.42.0.windows.2 執行本地複製與恢復驗收。合成來源先對本機 bare remote 建立追蹤，再保留一筆未推送的 commit、同時 staged 與 unstaged 的 `app.py`，以及未追蹤的 `新工作.txt`。獨立複本使用新 Vault 路徑和 Registry，明確重新授權後核對本地遷移預檢與 `uaml --json recover`。
+
+UAML 回報 `MIGRATION_CHECKED`、`RECOVERED`。Git HEAD、snapshot、index 中的 staged bytes、未追蹤正文及未推送 commit 均保留。Git 分類分別為 `MM` 與 `??`，遠端新鮮度為 `unknown`。唯讀操作前後核對合成來源、複本、Vault、Registry 及 Git metadata 的所有檔案 SHA-256。兩項相關測試通過。
+
 ### 真實 Codex CLI 與跨機前置驗證（2026-12-01）
 
 測試版本為 `b2dbd96`。主機為 Windows 10 Pro build 19045、x86_64、Core i7-10700F、Python 3.12.10、PyYAML 6.0.3、Git 2.42.0.windows.2、UAML 0.1.0.dev0、Codex CLI 0.163.0。所有操作使用臨時 Repo、Vault、Registry 與合成資料。Codex 以 `exec --ephemeral --ignore-user-config --sandbox read-only --json` 開新對話。原生 shell 的 `git --version` 探測被政策攔下。對話透過本次啟用的本機 stdio MCP 工具，在固定的 fixture 檔案範圍內呼叫真實 UAML CLI；工具只提供指定的唯讀命令。
