@@ -166,8 +166,10 @@ def checkpoint(git: Git, registry_path: Path, agent: str):
     public_name(agent)
     require_local_registry(registry_path, git.root)
     require_private_registry(registry_path)
-    manifest, _ = load_project(git)
+    manifest, manifest_raw = load_project(git)
     with lock(inside(git.root, ".uaml/write.lock")):
+        if read_bytes(inside(git.root, ".uaml/project.yaml"), "BINDING_MISSING") != manifest_raw:
+            raise UamlError("WRITE_CONFLICT", "Project binding changed before acquiring the checkpoint lock.")
         marker = require_no_pending_checkpoint(git)
         transactions = artifact_directory(registry_path, "transactions")
         return _save(git, registry_path, manifest, agent, marker, transactions, initial=False)
@@ -224,8 +226,9 @@ def _save(git, registry_path, manifest, agent, marker, transactions, initial):
                         "after_hash": digest(data), "before_blob": f"transactions/{before_blob}" if before_blob else None,
                         "after_blob": f"transactions/{after_blob}"})
     journal = inside(transactions, f"{snapshot_id}.json")
+    binding_fingerprint = digest(json_bytes(manifest))
     journal_value = {"schema_version": 2, "repository_root": str(git.root), "project_id": manifest["project"]["id"],
-                     "binding_fingerprint": digest(json_bytes(manifest)), "entries": entries,
+                     "binding_fingerprint": binding_fingerprint, "entries": entries,
                      "status": "prepared", "checkpoint": checkpoint_value,
                      "previous_hashes": previous, "previous_checkpoint_hash": digest(old_checkpoint) if old_checkpoint else None}
     prepared_journal = json_bytes(journal_value)
@@ -238,11 +241,22 @@ def _save(git, registry_path, manifest, agent, marker, transactions, initial):
         write(inside(git.root, relative), data, previous[relative], backups)
     write(checkpoint_path, json_bytes(checkpoint_value), digest(old_checkpoint) if old_checkpoint else None,
           backups)
+    verify_checkpoint_publication(git, prepared, binding_fingerprint)
     journal_value["status"] = "complete"
     write(journal, json_bytes(journal_value), digest(prepared_journal), private=True)
     clear_checkpoint_marker(marker, snapshot_id)
     return {"status": "CHECKPOINT_SAVED", "snapshot_id": snapshot_id,
             "files": checkpoint_value["files"], "git": observation}
+
+
+def verify_checkpoint_publication(git, prepared, binding_fingerprint):
+    """Recheck the batch before declaring the journal complete."""
+    manifest, _ = load_project(git)
+    if digest(json_bytes(manifest)) != binding_fingerprint:
+        raise UamlError("WRITE_CONFLICT", "Project binding changed during checkpoint publication. Preserve the pending journal.")
+    for relative, payload in prepared.items():
+        if read_bytes(inside(git.root, relative)) != payload:
+            raise UamlError("WRITE_CONFLICT", "A checkpoint file changed during publication. Preserve the edits and pending journal.")
 
 
 def validate_checkpoint(value, manifest):

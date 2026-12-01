@@ -3,6 +3,7 @@ import subprocess
 import sys
 from unittest.mock import patch
 
+from uaml.binding import load_project
 from uaml.errors import UamlError
 from uaml.formats import frontmatter, markdown
 from uaml.project_memory import checkpoint, checkpoint_marker
@@ -86,6 +87,76 @@ class RepairTests(Workspace):
         write_file.assert_not_called()
         self.assertFalse(marker.exists())
         self.assertEqual(recover(self.git, self.registry)["status"], "RECOVERED")
+
+    def test_checkpoint_refuses_binding_replaced_before_lock(self):
+        self.bind()
+        memory = self.repo / "docs/memory"
+        before = {path: path.read_bytes() for path in memory.iterdir()}
+        manifest_path = self.repo / ".uaml/project.yaml"
+
+        def edit_after_read(git):
+            manifest, raw = load_project(git)
+            manifest_path.write_bytes(raw + b"\n# new revision of the file\n")
+            return manifest, raw
+
+        with (patch("uaml.project_memory.load_project", side_effect=edit_after_read),
+              patch("uaml.project_memory.artifact_directory", side_effect=AssertionError("journal preparation started")),
+              self.assertRaises(UamlError) as error):
+            checkpoint(self.git, self.registry, "test-agent")
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertEqual({path: path.read_bytes() for path in memory.iterdir()}, before)
+        self.assertFalse(checkpoint_marker(self.git).exists())
+
+    def test_checkpoint_refuses_to_complete_if_an_earlier_target_changed(self):
+        self.bind()
+        note = self.repo / "docs/memory/PROJECT-STATE.md"
+        edited = b""
+
+        def edit_state_after_checkpoint(path, *args, **kwargs):
+            nonlocal edited
+            write(path, *args, **kwargs)
+            if path == self.repo / "docs/memory/checkpoint.json":
+                edited = note.read_bytes() + b"\nManual edit during publication.\n"
+                note.write_bytes(edited)
+
+        with (patch("uaml.project_memory.write", side_effect=edit_state_after_checkpoint),
+              self.assertRaises(UamlError) as error):
+            checkpoint(self.git, self.registry, "test-agent")
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assert_pending_edit_preserved(note, edited)
+
+    def test_repair_rechecks_targets_it_intended_to_keep(self):
+        transaction = self.interrupted()
+        plan = repair(self.git, self.registry, transaction)
+        self.assertEqual(plan["actions"][0]["action"], "keep")
+        note = self.repo / "docs/memory/PROJECT-STATE.md"
+        edited = note.read_bytes() + b"\nManual edit during repair.\n"
+
+        def edit_state_after_checkpoint(path, *args, **kwargs):
+            write(path, *args, **kwargs)
+            if path == self.repo / "docs/memory/checkpoint.json":
+                note.write_bytes(edited)
+
+        with (patch("uaml.repair.write", side_effect=edit_state_after_checkpoint),
+              self.assertRaises(UamlError) as error):
+            repair(self.git, self.registry, transaction, True, plan["plan_hash"])
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assert_pending_edit_preserved(note, edited)
+
+    def assert_pending_edit_preserved(self, note, edited):
+        self.assertTrue(edited)
+        self.assertEqual(note.read_bytes(), edited)
+        marker = checkpoint_marker(self.git)
+        transaction = json.loads(marker.read_bytes())["snapshot_id"]
+        journal = self.registry.parent / "transactions" / f"{transaction}.json"
+        self.assertEqual(json.loads(journal.read_bytes())["status"], "prepared")
+        report = recover(self.git, self.registry)
+        self.assertIn("CHECKPOINT_TRANSACTION_PENDING", {item["code"] for item in report["diagnostics"]})
+        with self.assertRaises(UamlError) as error:
+            repair(self.git, self.registry, transaction)
+        self.assertEqual(error.exception.code, "REPAIR_CONFLICT")
+        self.assertEqual(note.read_bytes(), edited)
+        self.assertTrue(marker.exists())
 
     def test_repair_of_another_journal_cannot_replace_pending_checkpoint(self):
         transaction = self.interrupted()

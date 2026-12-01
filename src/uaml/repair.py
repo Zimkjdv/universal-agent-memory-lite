@@ -8,7 +8,7 @@ from .formats import (digest, fields, frontmatter, identifier, json_bytes, memor
 from .paths import inside, local_key, require_local_registry, require_private_registry
 from .private_storage import artifact_directory, verify_private_permissions
 from .project_memory import (checkpoint_marker, clear_checkpoint_marker, pending_checkpoint,
-                             pending_checkpoint_error, validate_checkpoint)
+                             pending_checkpoint_error, validate_checkpoint, verify_checkpoint_publication)
 from .storage import lock, write
 
 
@@ -112,6 +112,7 @@ def repair(git, registry_path: Path, transaction_id: str, apply=False, expected_
         for relative, data in prepared.items():
             if current[relative] != digest(data):
                 write(inside(git.root, relative), data, current[relative], backups)
+        verify_checkpoint_publication(git, prepared, value["binding_fingerprint"])
         if value["status"] != "complete":
             value["status"] = "complete"
             write(journal_path, json_bytes(value), digest(raw), private=True)

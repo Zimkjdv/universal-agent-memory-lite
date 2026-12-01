@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：checkpoint 完成前核對整組檔案
+
+- checkpoint 和 repair 在 journal 標記完成前重驗 Binding、State、Handoff 與 checkpoint。若較早發布的檔案已被其他程序改寫，保留人工修改、原 journal 與待完成標記，並回報衝突。
+
 ### Fixed — 2026-12-01：共用 checkout 授權快照
 
 - Knowledge 授權、副本比較與恢復沿用 Resolver 驗證的同一份 checkout manifest。匯入在鎖內重新核對 project 與 Vault，副本選擇使用鎖內實際比較的 project 身份。

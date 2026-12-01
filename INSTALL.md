@@ -201,7 +201,7 @@ REPLICA_CONFLICT 表示目前可用副本內容不同；select 需精確 compari
 
 新流程可在 Git metadata 唯讀時使用，專案記憶及私人 Registry 仍需具備適當寫入權限。暫時標記會在中斷時留在工作目錄，應先修復交易，完成後再提交專案。舊版 Git 目錄內的 uaml-checkpoint-pending.json 仍會被辨識，補完原交易時需要清除該舊標記的權限。兩處同時出現標記會回報 CHECKPOINT_MARKER_CONFLICT，請核對原 journal、備份與目前檔案。修復計畫也綁定標記位置，移動標記後需重新預覽。
 
-預覽完全唯讀；apply 在合作鎖內重新檢查身份、payload 及每個目標 hash，最後公布 checkpoint。任一目標已被另外修改、Binding 改變或 payload 損壞，全部檢查通過前不寫入。apply 中再中斷可重新預覽後續步驟。只保留及補完資料，不刪除或回滾人工成果。
+預覽完全唯讀；apply 在合作鎖內重新檢查身份、payload 及每個目標 hash，最後公布 checkpoint。 checkpoint 與 repair 在標記 journal 完成前，再讀取全部三個記憶檔及 Binding。若已發布的檔案此時被改寫，保留使用者編輯和待完成標記，回報衝突。任一目標已被另外修改、Binding 改變或 payload 損壞，全部檢查通過前不寫入。apply 中再中斷可重新預覽後續步驟。只保留及補完資料，不刪除或回滾人工成果。
 
 journal 已完成但仍有標記時，使用相同的 repair 流程核對三檔並清除標記。舊 schema_version 1 journal 會回報 REPAIR_UNSUPPORTED，需人工核對備份。若 `--apply` 回報 `WRITE_CONFLICT` 且 `.uaml/write.lock` 仍在，先核對 lock 裡的 `pid`、`created_at` 與實際程序。確認原持有者已終止且目前沒有其他寫入者後，可將該 lock 移到私人位置保留，再重新預覽與套用。Vault 反向索引初始化若在 journal 建立前中斷，需人工核對初始化結果。
 
