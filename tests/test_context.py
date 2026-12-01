@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from uaml.context import compact, encode, recover_context, split_sections
 from uaml.errors import UamlError
-from uaml.formats import frontmatter, markdown
+from uaml.formats import digest, frontmatter, markdown
 from uaml.project_memory import checkpoint
 from uaml.recovery import recover
 
@@ -20,7 +20,10 @@ class ContextTests(Workspace):
     def long_handoff(self):
         file = self.repo / "docs/memory/HANDOFF.md"
         header, _ = frontmatter(file.read_bytes())
-        body = "## 已完成\n" + "歷史細節\\\"\t" * 12000 + "\n## Blockers\n需要確認登入權限。\n## 下一步\n先補邊界測試。\n"
+        body = (
+            "## 當前任務\n完成匯入流程。\n\n## 已完成\n" + "歷史細節\\\"\t" * 12000
+            + "\n## Blockers\n需要確認登入權限。\n## 下一步\n先補邊界測試。\n"
+        )
         file.write_bytes(markdown(header, body))
         checkpoint(self.git, self.registry, "codex")
 
@@ -29,11 +32,19 @@ class ContextTests(Workspace):
         report = recover_context(self.git, self.registry)
         encoded = encode(report).encode("utf-8")
         self.assertLessEqual(len(encoded), 32768)
+        self.assertIn("完成匯入流程。", encoded.decode())
         self.assertIn("需要確認登入權限。", encoded.decode())
         self.assertIn("先補邊界測試。", encoded.decode())
         self.assertTrue(report["budget"]["truncated"])
-        self.assertTrue(all(s["checkpoint_verified"] for s in report["sources"]))
-        self.assertTrue(all(s["sha256"] for s in report["sources"]))
+        saved = json.loads((self.repo / "docs/memory/checkpoint.json").read_bytes())
+        self.assertEqual(len(report["sources"]), 2)
+        for source in report["sources"]:
+            path = source["path"]
+            self.assertTrue(source["checkpoint_verified"])
+            self.assertEqual(source["metadata"]["snapshot_id"], saved["snapshot_id"])
+            self.assertEqual(source["sha256"], saved["files"][path])
+            self.assertEqual(source["sha256"], digest((self.repo / path).read_bytes()))
+        self.assertEqual(report["git"]["snapshot"]["head"], self.git_cmd("rev-parse", "HEAD").decode("ascii").strip())
 
     def test_minimum_budget_handles_unicode_and_json_escaping(self):
         self.long_handoff()

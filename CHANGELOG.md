@@ -8,6 +8,9 @@
 
 ### 2026-12-01
 
+- [x] **M4 State、Handoff 與 Git 實況核對。**
+  - [x] 11 項精簡恢復測試通過。從長 Handoff 辨識當前任務、Blockers 與下一步，逐份對照來源 SHA-256、checkpoint snapshot 和目前 Git HEAD。T10 與 T14 涵蓋過時或缺失，T01 的 Windows 10 CLI 對話另有端到端證據。
+
 - [x] **M3 並行寫入、checkpoint 與安全復原。**
   - 既有私有目錄採唯讀權限稽核，新私有目錄受限建立。斷電及儲存裝置故障仍待獨立測量。[安全及復原範圍](docs/SECURITY-AND-RISKS.md#多檔-checkpoint-與復原)
   - [x] 八項補充測試核對原文備份、暫存檔身分、Windows 檔案佔用／唯讀、待完成交易續做、私有 journal 及並行提案。五個實際程序終止點及人工編輯保護另有 T11 證據。

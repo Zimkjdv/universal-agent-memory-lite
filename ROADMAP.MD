@@ -6,8 +6,6 @@
 
 Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作計畫。Phase 5 目前有可用雛形，Phase 6 要核對正式驗收，Phase 7 要完成文件與發布。下列里程碑保留原出口；審核可引用既有測試及歷史交付，只需補缺口。[實作計畫](docs/IMPLEMENTATION-PLAN.md) · [決策清單](docs/DECISIONS.md)
 
-- [ ] **M4　State、Handoff 與 Git 實況核對。**
-  - [ ] 驗收：對照原始 State／Handoff、checkpoint 與 Git，確認任務、阻礙、下一步、過時或缺失的來源能在接管輸出辨識。
 - [ ] **M5　跨專案知識、文字搜尋與去重。**
   - [ ] 驗收：核對中文、版本及否定條件、索引失效／目錄不完整時的結果；由另一個已授權 Agent 實際查回知識並核對適用環境。
 - [ ] **M6　Codex 與 Claude 適配。**
