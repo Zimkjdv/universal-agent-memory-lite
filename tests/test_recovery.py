@@ -2,8 +2,10 @@ import os
 from unittest.mock import patch
 
 from uaml import recovery
+from uaml.context import recover_context
 from uaml.errors import UamlError
 from uaml.formats import MAX_DOCUMENT, frontmatter, markdown
+from uaml.migration import check as migration_check
 from uaml.project_memory import checkpoint
 from uaml.recovery import recover
 from uaml.storage import write
@@ -12,6 +14,27 @@ from .support import Workspace
 
 
 class RecoveryTests(Workspace):
+    def test_recover_keeps_verified_memory_when_git_index_cannot_be_read(self):
+        self.bind()
+        index = self.git.directory() / "index"
+        index.write_bytes(b"broken fixture index")
+        report = recover(self.git, self.registry)
+        self.assertEqual(report["status"], "DEGRADED")
+        self.assertIsNone(report["git"])
+        self.assertIn("GIT_FAILED", {d["code"] for d in report["diagnostics"]})
+        self.assertEqual(len(report["sources"]), 2)
+        for source in report["sources"]:
+            self.assertTrue(source["checkpoint_verified"])
+            self.assertEqual(source["head_evidence"]["status"], "UNVERIFIED")
+            self.assertIsNone(source["head_evidence"]["current_head"])
+        compact = recover_context(self.git, self.registry)
+        self.assertEqual(compact["status"], "DEGRADED")
+        self.assertEqual(len(compact["sources"]), 2)
+        with self.assertRaises(UamlError) as error:
+            migration_check(self.git, self.registry, "local")
+        self.assertEqual(error.exception.code, "GIT_UNVERIFIED")
+        self.assertEqual(index.read_bytes(), b"broken fixture index")
+
     def test_edit_save_and_recover_actual_task(self):
         self.bind()
         file = self.repo / "docs/memory/HANDOFF.md"

@@ -85,6 +85,8 @@ def check(git, registry_path, mode, include_knowledge=False):
         issue = recovery["diagnostics"][0]
         raise UamlError(issue["code"], issue["message"])
     observation = recovery["git"]
+    if observation is None:
+        raise UamlError("GIT_UNVERIFIED", "Migration requires a current Git observation; review Git and retry.")
     baseline = {key: observation["snapshot"][key] for key in ("head", "branch", "upstream")}
     head = baseline["head"]
 

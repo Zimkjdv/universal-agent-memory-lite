@@ -16,6 +16,14 @@ def verify_memory_evidence(git, evidence):
                             "Memory changed during the read. Repeat the operation on a stable snapshot.")
 
 
+def observe_for_recovery(git, diagnostics, excluded=()):
+    try:
+        return git.observe(excluded)
+    except UamlError as exc:
+        diagnostics.append(exc.diagnostic())
+        return None
+
+
 def recover(git: Git, registry_path: Path, body_limit=12 * 1024):
     return recover_snapshot(git, registry_path, body_limit)[0]
 
@@ -30,11 +38,11 @@ def recover_snapshot(git: Git, registry_path: Path, body_limit):
         report["binding"], manifest, manifest_raw = resolve_project(git, registry_path)
     except UamlError as exc:
         report["binding"] = {"status": exc.code, "access": {"read": False}}
-        report["git"] = git.observe()
         report["diagnostics"].append(exc.diagnostic())
+        report["git"] = observe_for_recovery(git, report["diagnostics"])
         return report, None, {}
     report["diagnostics"].extend(report["binding"]["diagnostics"])
-    report["git"] = git.observe(exclusions(manifest))
+    report["git"] = observe_for_recovery(git, report["diagnostics"], exclusions(manifest))
     evidence = {".uaml/project.yaml": digest(manifest_raw)}
     history_cache = {}
     checkpoint = None
@@ -57,23 +65,29 @@ def recover_snapshot(git: Git, registry_path: Path, body_limit):
             integrity = checkpoint is not None and checkpoint["files"][relative] == digest(raw) and header["snapshot_id"] == checkpoint["snapshot_id"]
             if not integrity:
                 report["diagnostics"].append({"code": "CHECKPOINT_MISMATCH", "message": f"Saved integrity marker differs for {key}; review before checkpointing."})
-            current, saved = report["git"]["snapshot"], header["git"]
-            differences = [item for item in ("head", "branch", "working_tree") if current[item] != saved[item]]
-            heads = (saved["head"], current["head"])
-            if heads not in history_cache:
-                history_cache[heads] = git.memory_history(*heads, memory_history_paths(manifest))
-            head_evidence = history_cache[heads]
-            if "head" in differences and head_evidence["status"] == "MEMORY_ONLY":
-                differences.remove("head")
-            elif "head" in differences and head_evidence["status"] == "UNVERIFIED":
-                report["diagnostics"].append({"code": "HEAD_UNVERIFIED", "message": f"Saved/current commit relation is unverified for {key}; review history before continuing."})
-            old_fingerprint = saved.get("working_tree_fingerprint")
-            if old_fingerprint is not None and current.get("working_tree_fingerprint") is not None and old_fingerprint != current["working_tree_fingerprint"]:
-                differences.append("working_tree_content")
-            if differences:
-                report["diagnostics"].append({"code": "STALE_MEMORY", "message": f"Current Git differs from {key}: {', '.join(differences)}."})
-            if old_fingerprint is None or current.get("working_tree_fingerprint") is None:
-                report["diagnostics"].append({"code": "CONTENT_UNVERIFIED", "message": f"Working content comparison is incomplete for {key}."})
+            saved = header["git"]
+            if report["git"] is None:
+                differences = []
+                head_evidence = {"saved_head": saved["head"], "current_head": None, "status": "UNVERIFIED",
+                                 "commit_count": None, "reason": "Current Git observation is unavailable."}
+            else:
+                current = report["git"]["snapshot"]
+                differences = [item for item in ("head", "branch", "working_tree") if current[item] != saved[item]]
+                heads = (saved["head"], current["head"])
+                if heads not in history_cache:
+                    history_cache[heads] = git.memory_history(*heads, memory_history_paths(manifest))
+                head_evidence = history_cache[heads]
+                if "head" in differences and head_evidence["status"] == "MEMORY_ONLY":
+                    differences.remove("head")
+                elif "head" in differences and head_evidence["status"] == "UNVERIFIED":
+                    report["diagnostics"].append({"code": "HEAD_UNVERIFIED", "message": f"Saved/current commit relation is unverified for {key}; review history before continuing."})
+                old_fingerprint = saved.get("working_tree_fingerprint")
+                if old_fingerprint is not None and current.get("working_tree_fingerprint") is not None and old_fingerprint != current["working_tree_fingerprint"]:
+                    differences.append("working_tree_content")
+                if differences:
+                    report["diagnostics"].append({"code": "STALE_MEMORY", "message": f"Current Git differs from {key}: {', '.join(differences)}."})
+                if old_fingerprint is None or current.get("working_tree_fingerprint") is None:
+                    report["diagnostics"].append({"code": "CONTENT_UNVERIFIED", "message": f"Working content comparison is incomplete for {key}."})
             body_bytes = body.encode("utf-8")
             excerpt = body_bytes[:body_limit].decode("utf-8", errors="ignore") if body_limit is not None else body
             report["sources"].append({"path": relative, "sha256": digest(raw), "metadata": header,
