@@ -8,6 +8,10 @@
 
 ### 2026-12-01
 
+- [x] **M3 並行寫入、checkpoint 與安全復原。**
+  - 既有私有目錄採唯讀權限稽核，新私有目錄受限建立。斷電及儲存裝置故障仍待獨立測量。[安全及復原範圍](docs/SECURITY-AND-RISKS.md#多檔-checkpoint-與復原)
+  - [x] 八項補充測試核對原文備份、暫存檔身分、Windows 檔案佔用／唯讀、待完成交易續做、私有 journal 及並行提案。五個實際程序終止點及人工編輯保護另有 T11 證據。
+
 - [x] **M2 Registry、可攜 Binding 與 checkout 授權。**
   - [x] Windows 11 build 26200 ARM64、Python 3.13.17、Git 2.56.1.windows.1 的九項實測通過。涵蓋子目錄解析、搬遷、兩種 CLI 輸出、多候選、錯 ID、撤權及未核准／獨立 Fork 的來源 Vault 拒讀。[Windows 11 執行紀錄](https://github.com/Zimkjdv/universal-agent-memory-lite/actions/runs/46682792353/job/142768478967)
 

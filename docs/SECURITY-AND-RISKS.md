@@ -49,7 +49,9 @@ Repo 的 Manifest、State、Handoff、checkpoint 與合作鎖須位於一般目�
 
 以 journal 記錄舊 hash、新 snapshot_id 及預定檔案；準備 State/Handoff 與備份，替換 Markdown，最後公布 checkpoint.json。讀者必須檢查兩個 hash 及 snapshot_id，不把混合版本當成完整保存。
 
-中斷後偵測 checkpoint 不一致，提供完成／回復方案。復原前再次核對當前 hash；若使用者在當機後修改檔案，不可直接覆蓋。保留可辨識的原檔、暫存與提案，直到安全完成復原。備份清理須有明確政策，不默默刪除使用者資料。
+中斷後偵測 checkpoint 不一致，使用既有 journal 預覽及完成交易。復原前再次核對當前 hash。發現使用者後續修改就保留現況、原檔、暫存與提案供人工審查。備份清理需要明確操作。
+
+目前 Windows 案例涵蓋程序終止、檔案佔用、唯讀目標及修復時變動的目標。既有私有目錄採唯讀的 `registry audit`，新私有目錄的寫入需通過權限核對。斷電與儲存裝置故障尚待測量。[T11 復原證據](ACCEPTANCE-TESTS.md#t11-中斷-checkpoint-的復原2026-12-01)
 
 Repo 與 Vault 不建立跨磁碟交易。知識保存失敗獨立回報，不因其失敗而回滾程式碼或假稱完整保存。
 
