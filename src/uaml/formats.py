@@ -3,6 +3,7 @@ import json
 import math
 import os
 import re
+import unicodedata
 from datetime import datetime, timezone
 from itertools import chain
 from pathlib import Path
@@ -19,6 +20,10 @@ MAX_COLLECTION_DEPTH = 16
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def fold_text(value: str) -> str:
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", value).casefold())
 
 
 def digest(data: bytes) -> str:

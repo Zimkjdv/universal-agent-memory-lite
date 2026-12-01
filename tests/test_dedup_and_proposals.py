@@ -90,6 +90,22 @@ class DedupTests(KnowledgeWorkspace):
         self.assertEqual(result["id"], original["id"])
         self.assertEqual(len(list((self.vault / "UAML/Knowledge").glob("*.md"))), 1)
 
+    def test_environment_names_use_unicode_equivalence_but_versions_stay_exact(self):
+        header, body = self.note(version="build-é")
+        header["applicability"].update(os=["Su\u0308dOS"], architecture=["A\u030Archi"])
+        header["applicability"]["components"][0]["name"] = "Mote\u0301ur"
+        original = add(self.git, self.registry, self.source(header, body))
+        header["id"] = str(uuid4())
+        header["applicability"].update(os=["SÜDOS", "südOS"], architecture=["ÅRCHI"])
+        header["applicability"]["components"][0]["name"] = "Motéur"
+        duplicate = add(self.git, self.registry, self.source(header, body))
+        self.assertEqual(duplicate["status"], "KNOWLEDGE_DUPLICATE")
+        self.assertEqual(duplicate["id"], original["id"])
+
+        header["applicability"]["components"][0]["version"] = "build-e\u0301"
+        self.assertEqual(add(self.git, self.registry, self.source(header, body))["status"], "KNOWLEDGE_ADDED")
+        self.assertEqual(len(list((self.vault / "UAML/Knowledge").glob("*.md"))), 2)
+
     def test_same_id_exact_import_is_idempotent(self):
         header, body = self.note()
         source = self.source(header, body)

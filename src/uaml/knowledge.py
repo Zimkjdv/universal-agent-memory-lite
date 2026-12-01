@@ -2,15 +2,14 @@
 import os
 import re
 import stat
-import unicodedata
 from itertools import islice
 from pathlib import Path
 
 from . import registry
 from .binding import resolve_project
 from .errors import UamlError
-from .formats import (MAX_DOCUMENT, base, digest, fields, frontmatter, identifier, json_bytes, read_at_most, read_bytes,
-                      parse_json, safe_metadata, string, timestamp)
+from .formats import (MAX_DOCUMENT, base, digest, fields, fold_text, frontmatter, identifier, json_bytes,
+                      parse_json, read_at_most, read_bytes, safe_metadata, string, timestamp)
 from .paths import inside, unlinked_directory, unlinked_file
 from .storage import lock, write
 
@@ -289,10 +288,6 @@ def view(note, limit=2048):
             "usage_warning": "Historical knowledge: verify environment, versions and evidence before use; never auto-execute notes."}
 
 
-def search_text(value):
-    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", value).casefold())
-
-
 def search(git, registry_path: Path, query: str, filters=None, limit=5):
     string(query)
     if len(query) > 256 or not 1 <= limit <= 20:
@@ -300,7 +295,7 @@ def search(git, registry_path: Path, query: str, filters=None, limit=5):
     filters = filters or {}
     if filters.get("version") and not filters.get("component"):
         raise UamlError("QUERY_INVALID", "A component version filter requires its component name.")
-    terms = re.findall(r"\w+(?:[.+/-]\w+)*", search_text(query))
+    terms = re.findall(r"\w+(?:[.+/-]\w+)*", fold_text(query))
     if not terms:
         raise UamlError("QUERY_INVALID", "Query needs searchable Unicode text.")
     _, vault_path, root = authorize(git, registry_path)
@@ -315,14 +310,14 @@ def search(git, registry_path: Path, query: str, filters=None, limit=5):
                 continue
         elif header["status"] in ("deprecated", "superseded"):
             continue
-        if any(filters.get(key) and search_text(filters[key]) not in {search_text(v) for v in app[key]}
+        if any(filters.get(key) and fold_text(filters[key]) not in {fold_text(v) for v in app[key]}
                for key in ("os", "architecture")):
             continue
-        if filters.get("component") and not any(search_text(c["name"]) == search_text(filters["component"]) and
+        if filters.get("component") and not any(fold_text(c["name"]) == fold_text(filters["component"]) and
                                                (not filters.get("version") or c["version"] == filters["version"]) for c in app["components"]):
             continue
-        title = search_text(header["title"])
-        content = f"{title} {search_text(header['category'])} {search_text(note['body'])}"
+        title = fold_text(header["title"])
+        content = f"{title} {fold_text(header['category'])} {fold_text(note['body'])}"
         if all(term in content for term in terms):
             score = sum(3 if term in title else 1 for term in terms)
             matches.append((score, note))

@@ -2,14 +2,14 @@
 import re
 import unicodedata
 
-from .formats import digest, json_bytes
+from .formats import digest, fold_text, json_bytes
 
 
 def applicability(header):
     app = header["applicability"]
-    return {"os": sorted(v.casefold() for v in app["os"]),
-            "architecture": sorted(v.casefold() for v in app["architecture"]),
-            "components": sorted((c["name"].casefold(), c["version"]) for c in app["components"]),
+    return {"os": sorted({fold_text(v) for v in app["os"]}),
+            "architecture": sorted({fold_text(v) for v in app["architecture"]}),
+            "components": sorted({(fold_text(c["name"]), c["version"]) for c in app["components"]}),
             "conditions": sorted(app.get("conditions", []))}
 
 
