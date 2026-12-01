@@ -150,7 +150,7 @@ def apply(git, registry_path: Path, fork_id: str, expected_plan: str):
     if preview[0]["plan_hash"] != expected_plan:
         raise UamlError("WRITE_CONFLICT", "Fork plan does not match the reviewed hash.")
     vault_path = preview[4]
-    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(inside(vault_path, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(unlinked_file(vault_path, ".uaml/write.lock")):
         require_no_pending_checkpoint(git)
         result, _, prepared, current, current_vault, target_link, link_bytes = inspect(git, registry_path, fork_id)
         if result["plan_hash"] != expected_plan or current_vault != vault_path:

@@ -10,7 +10,7 @@ from .binding import resolve_project
 from .errors import UamlError
 from .formats import (MAX_DOCUMENT, base, digest, fields, frontmatter, identifier, json_bytes, read_at_most, read_bytes,
                       parse_json, safe_metadata, string, timestamp)
-from .paths import inside, unlinked_directory
+from .paths import inside, unlinked_directory, unlinked_file
 from .storage import lock, write
 
 MAX_FILES = 200
@@ -83,7 +83,7 @@ def validate(data: bytes):
 
 def pending_transaction(vault_path):
     try:
-        raw = read_bytes(inside(vault_path, ".uaml/knowledge-transaction.json"))
+        raw = read_bytes(unlinked_file(vault_path, ".uaml/knowledge-transaction.json"))
     except UamlError as exc:
         if exc.code == "MEMORY_MISSING":
             return None
@@ -102,7 +102,7 @@ def read_stamp(vault_path):
     if pending:
         raise UamlError("KNOWLEDGE_TRANSACTION_PENDING", f"Knowledge transaction {pending['id']} is unfinished; preserve its marker and use the original plan.")
     try:
-        raw = read_bytes(inside(vault_path, ".uaml/knowledge-revision.json"))
+        raw = read_bytes(unlinked_file(vault_path, ".uaml/knowledge-revision.json"))
     except UamlError as exc:
         if exc.code == "MEMORY_MISSING":
             return None
@@ -128,7 +128,7 @@ def authorize(git, registry_path: Path, write_access=False, *, allow_pending=Fal
     if access == "none" or (write_access and access != "write"):
         raise UamlError("KNOWLEDGE_ACCESS_DENIED", "Explicitly run project trust --knowledge read/write for this UAML knowledge area.")
     vault_path = Path(result["vault_path"])
-    if digest(read_bytes(inside(vault_path, ".uaml/vault.yaml"))) != result["vault_fingerprint"]:
+    if digest(read_bytes(unlinked_file(vault_path, ".uaml/vault.yaml"))) != result["vault_fingerprint"]:
         raise UamlError("CHECKOUT_UNTRUSTED", "Vault identity metadata changed during authorization.")
     pending = pending_transaction(vault_path)
     if pending and not allow_pending:
@@ -231,7 +231,7 @@ def add(git, registry_path: Path, source: Path, allow_similar=False, expected_ca
         raise UamlError("SCHEMA_INVALID", "A new note needs revision 1 and this project as a source.")
     if header["status"] in ("deprecated", "superseded") or header["supersedes"]:
         raise UamlError("SCHEMA_INVALID", "New imports must be active and cannot rewrite lifecycle relations.")
-    with lock(inside(vault_path, ".uaml/write.lock")):
+    with lock(unlinked_file(vault_path, ".uaml/write.lock")):
         # Recheck authorization under the same lock as the final write.
         current_manifest, current_vault, current_root = authorize(git, registry_path, True)
         if current_manifest != manifest or current_root != root or current_vault != vault_path:

@@ -155,6 +155,27 @@ class BindingTests(Workspace):
         self.assertEqual(list(personal.iterdir()), [])
         self.assertFalse((self.repo / ".uaml/project.yaml").exists())
 
+    def test_registered_vault_is_not_followed_after_root_is_redirected(self):
+        self.bind()
+        moved = self.base / "relocated-vault"
+        self.vault.rename(moved)
+        self.link_directory(self.vault, moved)
+        with patch("uaml.registry.parse_yaml", side_effect=AssertionError("redirected identity opened")):
+            self.assertEqual(resolve(self.git, self.registry)["status"], "UNSAFE_PATH")
+
+    def test_vault_identity_hardlink_is_rejected_before_read(self):
+        self.bind()
+        identity = self.vault / ".uaml/vault.yaml"
+        os.link(identity, self.vault / "unrelated.yaml")
+        read = registry.read_bytes
+
+        def guard(path, *args):
+            self.assertNotEqual(path, identity, "linked Vault identity opened")
+            return read(path, *args)
+
+        with patch("uaml.registry.read_bytes", side_effect=guard):
+            self.assertEqual(resolve(self.git, self.registry)["status"], "UNSAFE_PATH")
+
     def test_reverse_link_mismatch_and_missing(self):
         self.bind()
         file = next((self.vault / "UAML/Projects").glob("*/PROJECT.md"))

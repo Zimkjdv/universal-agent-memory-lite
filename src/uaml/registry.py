@@ -5,7 +5,7 @@ from uuid import uuid4
 from .errors import UamlError
 from .formats import (digest, fields, identifier, json_bytes, now, parse_json,
                       parse_yaml, read_bytes, string, text, timestamp, vault)
-from .paths import inside, local_key, require_private_registry
+from .paths import local_key, require_private_registry, unlinked_file
 from .storage import lock, write
 from .private_storage import ensure_home
 
@@ -126,9 +126,12 @@ def initialize(path: Path):
 def read_vault_snapshot(path: Path):
     """Return the validated identity and the exact bytes it was parsed from."""
     try:
-        if not stat.S_ISDIR(path.stat().st_mode):
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise UamlError("UNSAFE_PATH", "The registered Vault path was redirected; review and relocate it explicitly.")
+        if not stat.S_ISDIR(info.st_mode):
             raise UamlError("VAULT_MISSING", "Vault directory is missing.")
-        raw = read_bytes(inside(path, ".uaml/vault.yaml"), "VAULT_IDENTITY_MISSING")
+        raw = read_bytes(unlinked_file(path, ".uaml/vault.yaml"), "VAULT_IDENTITY_MISSING")
         return vault(parse_yaml(text(raw))), raw
     except FileNotFoundError as exc:
         raise UamlError("VAULT_MISSING", "Vault directory is missing.") from exc

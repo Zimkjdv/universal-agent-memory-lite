@@ -8,7 +8,7 @@ from .dedup import candidates, catalog_hash
 from .errors import UamlError
 from .formats import digest, fields, identifier, json_bytes, parse_json, read_bytes
 from .knowledge import authorize, require_catalog_capacity, scan, validate
-from .paths import inside
+from .paths import inside, unlinked_file
 from .private_storage import artifact_directory
 from .storage import lock, write
 
@@ -104,7 +104,7 @@ def apply(git, registry_path: Path, proposal_id: str, expected_plan: str, allow_
     header, body = validate(after)
     if header["id"] != value["knowledge_id"]:
         raise UamlError("SCHEMA_INVALID", "Payload and proposal IDs differ.")
-    with lock(inside(vault_path, ".uaml/write.lock")):
+    with lock(unlinked_file(vault_path, ".uaml/write.lock")):
         manifest, current_vault, current_root = authorize(git, registry_path, True)
         if current_vault != vault_path or current_root != root or context(git, manifest, vault_path, root) != value["context"]:
             raise UamlError("WRITE_CONFLICT", "Checkout, Vault or binding changed after review.")

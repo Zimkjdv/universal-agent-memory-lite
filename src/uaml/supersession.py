@@ -155,14 +155,22 @@ def apply(git, registry_path, transaction_id, expected_plan):
     if not expected_plan:
         raise UamlError("PLAN_REQUIRED", "Inspect the prepared supersession and pass its --expect-plan hash.")
     _, vault_path, _ = authorize(git, registry_path, True, allow_pending=True)
-    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(inside(vault_path, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(unlinked_file(vault_path, ".uaml/write.lock")):
         report, value, after, current, current_vault, root, marker = inspect(git, registry_path, transaction_id, True)
         if current_vault != vault_path or expected_plan != report["plan_hash"]:
             raise UamlError("WRITE_CONFLICT", "Supersession plan or selected Vault changed after review.")
         if report["status"] == "SUPERSESSION_ALREADY_APPLIED":
             return report
+        receipt_path = unlinked_file(vault_path, ".uaml/knowledge-revision.json")
+        receipt = json_bytes({"schema_version": 1, "transaction_id": transaction_id})
+        try:
+            old_receipt = read_bytes(receipt_path)
+        except UamlError as exc:
+            if exc.code != "MEMORY_MISSING":
+                raise
+            old_receipt = None
         backups = artifact_directory(registry_path, "backups")
-        marker_path = inside(vault_path, ".uaml/knowledge-transaction.json")
+        marker_path = unlinked_file(vault_path, ".uaml/knowledge-transaction.json")
         if not report["pending"]:
             write(marker_path, json_bytes(marker), None)
         for entry, payload in zip(value["entries"], after):
@@ -178,14 +186,6 @@ def apply(git, registry_path, transaction_id, expected_plan):
             raise UamlError("WRITE_CONFLICT", "Knowledge changed during completion; preserve marker and inspect before resuming.")
         if read_bytes(marker_path) != json_bytes(marker):
             raise UamlError("WRITE_CONFLICT", "Transaction marker changed; preserve it and inspect manually.")
-        receipt_path = inside(vault_path, ".uaml/knowledge-revision.json")
-        receipt = json_bytes({"schema_version": 1, "transaction_id": transaction_id})
-        try:
-            old_receipt = read_bytes(receipt_path)
-        except UamlError as exc:
-            if exc.code != "MEMORY_MISSING":
-                raise
-            old_receipt = None
         if receipt != old_receipt:
             write(receipt_path, receipt, digest(old_receipt) if old_receipt is not None else None, backups)
         marker_path.unlink()  # Only the exact tool-owned marker under the Vault lock.

@@ -123,8 +123,8 @@ def init_vault(path: Path, name: str):
              "vault": {"id": str(uuid4()), "name": name},
              "layout": {"projects": "UAML/Projects", "knowledge": "UAML/Knowledge"}, "extensions": {}}
     vault(value)
-    target = inside(path, ".uaml/vault.yaml")
-    with lock(inside(path, ".uaml/write.lock")):
+    target = unlinked_file(path, ".uaml/vault.yaml")
+    with lock(unlinked_file(path, ".uaml/write.lock")):
         write(target, yaml_bytes(value), None)
     return {"status": "VAULT_INITIALIZED", "vault_id": value["vault"]["id"], "path": str(path.resolve())}
 
@@ -152,7 +152,7 @@ def init_project(git: Git, registry_path: Path, vault_id: str, name: str):
                *(unlinked_file(git.root, manifest["memory"][key]) for key in ("project_state", "handoff", "checkpoint"))]
     if any(target.exists() for target in targets):
         raise UamlError("WRITE_CONFLICT", "Initialization would overwrite existing files.")
-    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(inside(path, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(unlinked_file(path, ".uaml/write.lock")):
         marker = require_no_pending_checkpoint(git)
         transactions = artifact_directory(registry_path, "transactions")
         # No cross-filesystem rollback: a partial initialization stays visible for diagnosis.

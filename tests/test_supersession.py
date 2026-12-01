@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from unittest.mock import patch
@@ -70,6 +71,16 @@ class SupersessionTests(KnowledgeWorkspace):
             self.assert_code("KNOWLEDGE_CAPACITY", lambda: self.apply(plan))
         self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
         self.assertFalse((self.vault / ".uaml/knowledge-transaction.json").exists())
+
+    def test_linked_receipt_is_rejected_before_publishing_notes_or_marker(self):
+        plan = self.prepare()
+        receipt = self.vault / ".uaml/knowledge-revision.json"
+        alias = self.vault / "unrelated.json"
+        alias.write_bytes(b"fixture data")
+        os.link(alias, receipt)
+        before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
+        self.assert_code("UNSAFE_PATH", lambda: self.apply(plan))
+        self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
 
     def test_apply_preserves_bodies_evidence_and_provenance_and_links_both_notes(self):
         plan = self.prepare()
