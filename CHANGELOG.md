@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：交付指紋前再核對 Git 狀態
+
+- Git 回報可用指紋前會再比對 porcelain 狀態。即使 HEAD 相同，工作樹或索引狀態變動也回報 GIT_CHANGED_DURING_OBSERVATION。
+
 ### Fixed — 2026-12-01：初始化鎖定 Registry 選擇
 
 - project init 在 Repo 與 Vault 鎖內持有同一 Registry 的修改鎖，避免綁定與首份 checkpoint 寫入途中切換 Vault。

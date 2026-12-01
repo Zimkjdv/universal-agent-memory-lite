@@ -136,9 +136,12 @@ class Git:
         # Keep the same path/stage byte order as one unbatched query.
         return b"".join(record + b"\0" for record in sorted(entries, key=index_order))
 
+    def worktree_status(self):
+        return self.run("status", "--porcelain=v1", "-z", "--untracked-files=all")
+
     def observe(self, excluded=()):
         references = self.references()
-        raw = self.run("status", "--porcelain=v1", "-z", "--untracked-files=all")
+        raw = self.worktree_status()
         warning = None
         try:
             records = raw.decode("utf-8").split("\0")
@@ -222,6 +225,8 @@ class Git:
             "remote_freshness": "unknown",
             "working_tree_fingerprint": fingerprint,
         }
+        if warning is None and self.worktree_status() != raw:
+            raise UamlError("GIT_CHANGED_DURING_OBSERVATION", "Worktree or index status changed during Git observation. Retry on a stable checkout.")
         if self.references() != references:
             raise UamlError("GIT_CHANGED_DURING_OBSERVATION", "HEAD, branch or upstream changed during Git observation. Retry on a stable checkout.")
         return {"snapshot": snapshot, "changes": entries, "fingerprint_excluded": list(excluded),

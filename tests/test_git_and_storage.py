@@ -108,11 +108,14 @@ class GitTests(Workspace):
     def test_git_observation_rejects_branch_switch_at_the_same_commit(self):
         run = self.git.run
         original = self.git_cmd("rev-parse", "HEAD")
+        switched = False
 
         def switch_during_status(*args, **kwargs):
+            nonlocal switched
             result = run(*args, **kwargs)
-            if args[0] == "status":
+            if args[0] == "status" and not switched:
                 self.git_cmd("switch", "-c", "different-branch")
+                switched = True
             return result
 
         with patch.object(self.git, "run", side_effect=switch_during_status):
@@ -121,6 +124,23 @@ class GitTests(Workspace):
         self.assertEqual(error.exception.code, "GIT_CHANGED_DURING_OBSERVATION")
         self.assertEqual(self.git_cmd("rev-parse", "HEAD"), original)
         self.assertEqual(self.git.observe()["snapshot"]["branch"], "different-branch")
+
+    def test_git_observation_refuses_status_changed_at_the_same_commit(self):
+        path = self.repo / "late-change.txt"
+        observe_status = self.git.worktree_status
+
+        def create_after_first_status():
+            raw = observe_status()
+            if not path.exists():
+                path.write_bytes(b"new work")
+            return raw
+
+        with patch.object(self.git, "worktree_status", side_effect=create_after_first_status):
+            with self.assertRaises(UamlError) as error:
+                self.git.observe()
+        self.assertEqual(error.exception.code, "GIT_CHANGED_DURING_OBSERVATION")
+        self.assertIn("Worktree or index status changed", error.exception.message)
+        self.assertIn({"status": "??", "path": "late-change.txt"}, self.git.observe()["changes"])
 
     def test_environment_files_are_not_fingerprinted(self):
         (self.repo / ".env").write_text("PRIVATE=value")
