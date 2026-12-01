@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from uaml import binding, registry, replicas
 from uaml.errors import UamlError
-from uaml.knowledge import add, authorize, get, record, scan, search
+from uaml.knowledge import add, authorize, catalog_entries, get, parse_record, record, scan, search
 from uaml.formats import markdown, read_at_most, yaml_bytes
 
 from .test_knowledge import KnowledgeWorkspace
@@ -99,6 +99,42 @@ class KnowledgeScopeTests(KnowledgeWorkspace):
         scanned.assert_called_once()
         self.assertEqual(error.exception.code, "WRITE_CONFLICT")
         self.assertEqual(registry.selected(registry.load(self.registry), self.vault_id), replica)
+
+    def test_search_refuses_a_replaced_catalog_before_reading_notes(self):
+        header, body = self.note()
+        add(self.git, self.registry, self.source(header, body))
+        original = self.vault / "original catalog"
+
+        def swap_after_enumeration(root):
+            entries = catalog_entries(root)
+            root.rename(original)
+            root.mkdir()
+            (root / f"{header['id']}.md").write_bytes(markdown(header, "Other contents."))
+            return entries
+
+        with (patch("uaml.knowledge.catalog_entries", side_effect=swap_after_enumeration),
+              patch("uaml.knowledge.read_at_most", side_effect=AssertionError("read replaced catalog"))):
+            with self.assertRaises(UamlError) as error:
+                search(self.git, self.registry, "Python")
+        self.assertEqual(error.exception.code, "KNOWLEDGE_DIRECTORY_CHANGED")
+        self.assertTrue((original / f"{header['id']}.md").exists())
+
+    def test_search_refuses_a_catalog_that_changed_after_its_last_note(self):
+        header, body = self.note()
+        add(self.git, self.registry, self.source(header, body))
+
+        def add_after_parse(path, data):
+            note = parse_record(path, data)
+            parent = path.parent
+            before = parent.stat()
+            (parent / "added.md").write_bytes(b"new fixture")
+            os.utime(parent, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
+            return note
+
+        with patch("uaml.knowledge.parse_record", side_effect=add_after_parse):
+            with self.assertRaises(UamlError) as error:
+                search(self.git, self.registry, "Python")
+        self.assertEqual(error.exception.code, "KNOWLEDGE_DIRECTORY_CHANGED")
 
     def test_explicit_replica_comparison_rejects_a_linked_root(self):
         private = self.vault / "Personal"

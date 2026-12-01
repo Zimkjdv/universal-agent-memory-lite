@@ -190,6 +190,20 @@ def parse_record(path: Path, raw: bytes):
     return {"metadata": header, "body": body, "raw": raw, "sha256": digest(raw), "path": path.name}
 
 
+def catalog_directory(root: Path):
+    try:
+        info = root.lstat()
+    except FileNotFoundError:
+        return None
+    except PermissionError as exc:
+        raise UamlError("READ_DENIED", "Knowledge area cannot be inspected.") from exc
+    except OSError as exc:
+        raise UamlError("READ_FAILED", "Cannot inspect the Knowledge area.") from exc
+    if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise UamlError("UNSAFE_PATH", "The Knowledge area must be an ordinary directory.")
+    return info.st_dev, info.st_ino, info.st_mtime_ns
+
+
 def catalog_entries(root: Path):
     try:
         with os.scandir(root) as stream:
@@ -216,12 +230,19 @@ def require_catalog_capacity(root, notes, changes):
 
 
 def scan(root: Path):
+    directory = catalog_directory(root)
+
+    def check_directory():
+        if catalog_directory(root) != directory:
+            raise UamlError("KNOWLEDGE_DIRECTORY_CHANGED", "Knowledge directory changed during the scan. Retry on a stable Vault.")
+
     records, diagnostics = [], []
     total_bytes = 0
     entries = catalog_entries(root)
     if len(entries) > MAX_FILES:
         diagnostics.append({"code": "SCAN_LIMIT", "message": "Knowledge entry budget exceeded; results are incomplete."})
     for entry in sorted(entries[:MAX_FILES], key=lambda item: item.name):
+        check_directory()
         try:
             path = inside(root, entry.name)
             require_note_file(path)
@@ -242,6 +263,7 @@ def scan(root: Path):
             diagnostics.append({**exc.diagnostic(), "path": entry.name})
             if exc.code == "SCAN_LIMIT":
                 break
+    check_directory()
     return records, diagnostics, not diagnostics
 
 

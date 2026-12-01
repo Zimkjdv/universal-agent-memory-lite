@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：Knowledge 掃描目錄一致性
+
+- Knowledge 目錄在掃描期間被替換或修改時，停止掃描並捨棄已收集結果，避免混用目錄的內容。
+
 ### Fixed — 2026-12-01：遷移需完整 Git attributes 證據
 
 - GitHub 遷移預檢檢查 NUL 分隔的 checkout attributes 回應完整性與唯一性，區分證據缺漏及實際轉換設定。
