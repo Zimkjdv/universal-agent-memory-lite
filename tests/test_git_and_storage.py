@@ -40,6 +40,34 @@ class GitTests(Workspace):
         self.assertEqual(changes[0]["path"], "renamed.py")
         self.assertEqual(changes[0]["original_path"], "app.py")
 
+    @unittest.skipIf(os.name == "nt", "POSIX path with trailing whitespace")
+    def test_repository_root_keeps_trailing_space(self):
+        folder = self.base / "trailing "
+        folder.mkdir()
+        self.git_cmd("init", "-b", "main", cwd=folder)
+        git = Git(folder)
+        self.assertEqual(git.root, folder.resolve())
+        self.assertEqual(git.directory(), (folder / ".git").resolve())
+
+    def test_invalid_utf8_rename_is_only_displayed(self):
+        run = self.git.run
+
+        def status_with_invalid_path(*args, **kwargs):
+            if args[0] == "status":
+                return b"R  renamed.txt\0old-\xff.txt\0"
+            return run(*args, **kwargs)
+
+        with (patch.object(self.git, "run", side_effect=status_with_invalid_path),
+              patch.object(self.git, "staged_evidence", side_effect=AssertionError("queried lossy paths")),
+              patch.object(Path, "open", side_effect=AssertionError("opened lossy paths"))):
+            report = self.git.observe(excluded=("renamed.txt", "old-\ufffd.txt"))
+        self.assertEqual(report["snapshot"]["working_tree"], "dirty")
+        self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
+        self.assertIn("UTF-8", report["fingerprint_warning"])
+        self.assertEqual(report["changes"], [
+            {"status": "R ", "path": "renamed.txt", "original_path": "old-\ufffd.txt"},
+        ])
+
     def test_batched_index_queries_preserve_the_original_fingerprint(self):
         names = [f"{index:02} staged 中文 {index}.txt" for index in range(15)]
         for name in names:

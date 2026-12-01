@@ -27,7 +27,7 @@ class Git:
         # Discard inherited repository selectors; never trust an ambient GIT_DIR.
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         self.env.update(GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
-        self.root = Path(self.run("rev-parse", "--show-toplevel").decode("utf-8").strip()).resolve()
+        self.root = self.path_from_git("--show-toplevel")
 
     def run(self, *args, optional=False):
         try:
@@ -49,8 +49,15 @@ class Git:
             raise UamlError("GIT_FAILED", "Git command failed; verify this is an accessible worktree.")
         return process.stdout
 
+    def path_from_git(self, option):
+        raw = self.run("rev-parse", option).removesuffix(b"\n")
+        try:
+            return Path(raw.decode("utf-8")).resolve()
+        except UnicodeDecodeError as exc:
+            raise UamlError("GIT_PATH_ENCODING", "Git reported a repository path that is not valid UTF-8.") from exc
+
     def directory(self):
-        return Path(self.run("rev-parse", "--absolute-git-dir").decode("utf-8").rstrip("\r\n")).resolve()
+        return self.path_from_git("--absolute-git-dir")
 
     def identity(self):
         # Do not expose URLs that may contain credentials. Hash remote configuration.
@@ -124,7 +131,13 @@ class Git:
     def observe(self, excluded=()):
         references = self.references()
         raw = self.run("status", "--porcelain=v1", "-z", "--untracked-files=all")
-        records = raw.decode("utf-8", errors="replace").split("\0")
+        warning = None
+        try:
+            records = raw.decode("utf-8").split("\0")
+        except UnicodeDecodeError:
+            # Keep display text usable without treating it as a filesystem path.
+            records = raw.decode("utf-8", errors="replace").split("\0")
+            warning = "Git reported paths that are not valid UTF-8; inspect the worktree separately."
         entries = []
         index = 0
         while index < len(records) and records[index]:
@@ -139,16 +152,17 @@ class Git:
         conflicts = {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}
         def ignored(path):
             return any(path == item or path.startswith(item + "/") for item in excluded)
-        relevant = [item for item in entries if not ignored(item["path"]) or
-                    ("original_path" in item and not ignored(item["original_path"]))]
+        relevant = entries if warning is not None else [
+            item for item in entries if not ignored(item["path"]) or
+            ("original_path" in item and not ignored(item["original_path"]))
+        ]
         fingerprint = None
-        warning = None
         # Fingerprint full content of changed files; never emit their contents.
         parts = []
         total = 0
-        if len(relevant) > MAX_FINGERPRINT_PATHS:
+        if warning is None and len(relevant) > MAX_FINGERPRINT_PATHS:
             warning = "Too many changed paths to fingerprint; inspect the worktree separately."
-        elif relevant:
+        elif warning is None and relevant:
             try:
                 parts.append(self.staged_evidence(item["path"] for item in relevant))
             except UamlError:
