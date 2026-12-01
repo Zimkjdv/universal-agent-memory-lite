@@ -130,6 +130,10 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T09 中英文與並行去重（2026-12-01）
+
+以中文與英文、Unicode 等價的環境名稱及不同版本／OS／條件建立合成筆記。精確重複回傳既有 ID；兩個程序同時新增時只有一份權威。近似文字保留為審核候選，檢查舊 ID、審核雜湊及筆記數量，明確保留後逐檔比對原始及新筆記的 bytes。英文否定詞保留，版本及條件不同的四篇筆記保持獨立。損壞的目錄掃描阻止盲目匯入。含實際 CLI 候選輸出及套用，共 12 項測試通過。
+
 ### T07 Vault 缺失、拒讀與副本衝突（2026-12-01）
 
 Windows 10 合成案例核對六類異常。位置不存在回報 `VAULT_MISSING`；搬遷收到錯誤 ID 回報 `VAULT_ID_MISMATCH`；未選定的多候選回報 `MULTIPLE_CANDIDATES`；反向索引缺失或不匹配分別有 `PROJECT_LINK_MISSING` 或 `PROJECT_LINK_MISMATCH`，缺失的本地 State 也不隱藏有效的 Handoff。實際 Windows DACL 拒絕讀取 Vault 身份時，CLI 回報 `READ_DENIED` 並保留兩份可讀的 Repository 記憶。分歧副本回報 `REPLICA_CONFLICT`，錯誤身份的副本為 `REPLICA_UNVERIFIED`。

@@ -121,16 +121,21 @@ class DedupTests(KnowledgeWorkspace):
 
     def test_near_duplicate_requires_review_of_same_catalog(self):
         header, body = self.note()
-        add(self.git, self.registry, self.source(header, body))
+        original_file = self.source(header, body)
+        original = add(self.git, self.registry, original_file)
         header["id"] = str(uuid4())
         candidate_file = self.source(header, body + "\n請先建立備份。")
         result = add(self.git, self.registry, candidate_file)
         self.assertEqual(result["status"], "KNOWLEDGE_SIMILAR")
-        self.assertEqual(len(list((self.vault / "UAML/Knowledge").glob("*.md"))), 1)
+        self.assertEqual([candidate["id"] for candidate in result["candidates"]], [original["id"]])
+        notes = self.vault / "UAML/Knowledge"
+        self.assertEqual({p.name for p in notes.glob("*.md")}, {original_file.name})
         with self.assertRaises(UamlError):
             add(self.git, self.registry, candidate_file, True, "wrong")
         applied = add(self.git, self.registry, candidate_file, True, result["review_hash"])
         self.assertEqual(applied["status"], "KNOWLEDGE_ADDED")
+        self.assertEqual({p.name: p.read_bytes() for p in notes.glob("*.md")},
+                         {p.name: p.read_bytes() for p in (original_file, candidate_file)})
 
     def test_different_versions_conditions_and_os_remain_separate(self):
         for version, os_name, condition in (("3.12", "windows", "GPU required"), ("3.11", "windows", "GPU required"),
