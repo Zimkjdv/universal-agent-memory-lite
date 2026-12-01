@@ -8,7 +8,8 @@ from .errors import UamlError
 from .formats import digest, identifier, json_bytes, parse_json, read_bytes
 from .knowledge import authorize, check_read_stamp, read_stamp, scan
 from .paths import inside, local_key, unlinked_file
-from .recovery import recover
+from .project_memory import require_no_pending_checkpoint
+from .recovery import recover_snapshot, verify_memory_evidence
 from .storage import lock, write
 from .validation import relations, sections
 
@@ -82,8 +83,10 @@ def pending_checkpoints(registry_path, git, project_id):
 def check(git, registry_path, mode, include_knowledge=False):
     if mode not in ("github", "local"):
         raise UamlError("COMMAND_INVALID", "Migration mode must be github or local.")
-    manifest, manifest_raw = load_project(git)
-    recovery = recover(git, registry_path, body_limit=None)
+    recovery, manifest, memory_evidence = recover_snapshot(git, registry_path, body_limit=None)
+    if manifest is None:
+        issue = recovery["diagnostics"][0]
+        raise UamlError(issue["code"], issue["message"])
     observation = recovery["git"]
     baseline = {key: observation["snapshot"][key] for key in ("head", "branch", "upstream")}
     head = baseline["head"]
@@ -111,11 +114,13 @@ def check(git, registry_path, mode, include_knowledge=False):
     memory_paths = [".uaml/project.yaml", *(manifest["memory"][key] for key in ("project_state", "handoff", "checkpoint"))]
     artifacts = []
     for relative in memory_paths:
+        file_hash = memory_evidence.get(relative)
+        if file_hash is None:
+            continue
         try:
-            raw = manifest_raw if relative == ".uaml/project.yaml" else read_bytes(unlinked_file(git.root, relative))
             committed = git.run("show", f"{head}:{relative}", optional=True) if head else None
-            same = committed is not None and digest(committed) == digest(raw)
-            artifacts.append({"path": relative, "sha256": digest(raw), "present_in_head": committed is not None, "same_as_head": same})
+            same = committed is not None and digest(committed) == file_hash
+            artifacts.append({"path": relative, "sha256": file_hash, "present_in_head": committed is not None, "same_as_head": same})
             if mode == "github":
                 record(relative, same, "MEMORY_NOT_COMMITTED_EXACTLY", "Commit the current byte-exact memory files; clone cannot include uncommitted or normalized content.")
         except UamlError as exc:
@@ -165,6 +170,15 @@ def check(git, registry_path, mode, include_knowledge=False):
             checks.append({"area": "knowledge", "status": "REVIEW"})
     else:
         checks.append({"area": "knowledge", "status": "NOT_REQUESTED"})
+    try:
+        verify_memory_evidence(git, memory_evidence)
+        require_no_pending_checkpoint(git)
+        record("memory_evidence", all(path in memory_evidence for path in memory_paths),
+               "MEMORY_EVIDENCE_INCOMPLETE", "Migration requires readable, stable evidence for all four managed files.")
+    except UamlError as exc:
+        record("memory_evidence", False, exc.code, exc.message)
+    except OSError:
+        record("memory_evidence", False, "CHECKPOINT_MARKER_UNREADABLE", "Cannot inspect the local checkpoint marker.")
     stable_refs = git.references() == baseline and local_upstream_tip() == tracking_tip
     record("git_baseline", stable_refs, "GIT_CHANGED_DURING_CHECK",
            "HEAD, branch or local upstream changed during preflight. Repeat the check on a stable checkout.")

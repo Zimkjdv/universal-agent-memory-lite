@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：移機預檢使用一致的記憶證據
+
+- 移機預檢的檔案 hash、內容檢查及 Git 比較取自同一次恢復。回傳前重驗四個記憶文件及 pending checkpoint，偵測到變動時要求重驗。
+
 ### Fixed — 2026-12-01：JSON／YAML 的 Unicode 和巢狀格式檢查
 
 - 拒絕鍵或值中的孤立代理碼位，並限制 JSON／YAML 容器深度。格式不合法時回報 MEMORY_CORRUPT，恢復仍保留有效的來源。

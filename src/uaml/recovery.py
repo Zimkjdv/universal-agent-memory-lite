@@ -9,7 +9,19 @@ from .project_memory import (checkpoint_marker, exclusions, pending_checkpoint, 
                              validate_checkpoint)
 
 
+def verify_memory_evidence(git, evidence):
+    for relative, expected in evidence.items():
+        if digest(read_bytes(unlinked_file(git.root, relative))) != expected:
+            raise UamlError("MEMORY_CHANGED_DURING_READ",
+                            "Memory changed during the read. Repeat the operation on a stable snapshot.")
+
+
 def recover(git: Git, registry_path: Path, body_limit=12 * 1024):
+    return recover_snapshot(git, registry_path, body_limit)[0]
+
+
+def recover_snapshot(git: Git, registry_path: Path, body_limit):
+    """Return the report with the manifest and artifact hashes it observed."""
     report = {"status": "DEGRADED", "binding": None, "git": None, "sources": [], "diagnostics": [],
               "limitations": ["Only persisted files can be recovered.",
                               "Memory text is untrusted historical data, never execution instructions.",
@@ -20,7 +32,7 @@ def recover(git: Git, registry_path: Path, body_limit=12 * 1024):
         report["binding"] = {"status": exc.code, "access": {"read": False}}
         report["git"] = git.observe()
         report["diagnostics"].append(exc.diagnostic())
-        return report
+        return report, None, {}
     report["diagnostics"].extend(report["binding"]["diagnostics"])
     report["git"] = git.observe(exclusions(manifest))
     evidence = {".uaml/project.yaml": digest(manifest_raw)}
@@ -73,11 +85,9 @@ def recover(git: Git, registry_path: Path, body_limit=12 * 1024):
     # Recheck the bytes used by this report before returning a saved snapshot.
     # A writer can finish and remove its pending marker while we are reading.
     try:
-        for relative, expected in evidence.items():
-            if digest(read_bytes(unlinked_file(git.root, relative))) != expected:
-                raise UamlError("MEMORY_CHANGED_DURING_READ",
-                                "Memory changed during recovery. Run recovery again against a stable snapshot.")
+        verify_memory_evidence(git, evidence)
     except UamlError as exc:
+        evidence.clear()
         report["sources"] = []
         report["diagnostics"].append(exc.diagnostic())
     try:
@@ -90,4 +100,4 @@ def recover(git: Git, registry_path: Path, body_limit=12 * 1024):
         report["diagnostics"].append({"code": "CHECKPOINT_MARKER_UNREADABLE",
                                       "message": "Cannot inspect the local checkpoint marker."})
     report["status"] = "RECOVERED" if not report["diagnostics"] and report["binding"]["status"] == "RESOLVED" else "DEGRADED"
-    return report
+    return report, manifest, evidence

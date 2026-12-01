@@ -8,10 +8,10 @@ from uuid import uuid4
 from uaml import migration, registry
 from uaml.binding import load_project, trust
 from uaml.errors import UamlError
-from uaml.formats import frontmatter, json_bytes, markdown
+from uaml.formats import digest, frontmatter, json_bytes, markdown
 from uaml.git_state import Git
-from uaml.project_memory import checkpoint
-from uaml.recovery import recover
+from uaml.project_memory import checkpoint, checkpoint_marker
+from uaml.recovery import recover, recover_snapshot
 
 from .support import Workspace
 
@@ -70,12 +70,12 @@ class MigrationTests(Workspace):
         original_head = self.git_cmd("rev-parse", "HEAD").decode().strip()
 
         def save_new_commit(*args, **kwargs):
-            report = recover(*args, **kwargs)
+            report = recover_snapshot(*args, **kwargs)
             self.git_cmd("rm", "docs/memory/.gitattributes")
             self.git_cmd("commit", "-m", "change rule during preflight")
             return report
 
-        with patch("uaml.migration.recover", side_effect=save_new_commit):
+        with patch("uaml.migration.recover_snapshot", side_effect=save_new_commit):
             report = migration.check(self.git, self.registry, "github")
         self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
         self.assertEqual(report["git"]["snapshot"]["head"], original_head)
@@ -89,11 +89,11 @@ class MigrationTests(Workspace):
         self.committed_source()
 
         def switch_checkout(*args, **kwargs):
-            report = recover(*args, **kwargs)
+            report = recover_snapshot(*args, **kwargs)
             self.git_cmd("switch", "-c", "another-branch")
             return report
 
-        with patch("uaml.migration.recover", side_effect=switch_checkout):
+        with patch("uaml.migration.recover_snapshot", side_effect=switch_checkout):
             report = migration.check(self.git, self.registry, "local")
         self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
         self.assertEqual({d["code"] for d in report["diagnostics"]}, {"GIT_CHANGED_DURING_CHECK"})
@@ -112,6 +112,41 @@ class MigrationTests(Workspace):
             report = migration.check(self.git, self.registry, "github")
         self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
         self.assertEqual({d["code"] for d in report["diagnostics"]}, {"GIT_CHANGED_DURING_CHECK"})
+
+    def test_preflight_does_not_mix_recovered_content_with_later_file_hashes(self):
+        relative = "docs/memory/HANDOFF.md"
+        handoff = self.repo / relative
+        original = handoff.read_bytes()
+        modified = original + b"\nManual edit after recovery.\n"
+
+        def edit_after_recovery(*args, **kwargs):
+            report = recover_snapshot(*args, **kwargs)
+            handoff.write_bytes(modified)
+            return report
+
+        with patch("uaml.migration.recover_snapshot", side_effect=edit_after_recovery):
+            report = migration.check(self.git, self.registry, "local")
+        self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
+        self.assertIn("MEMORY_CHANGED_DURING_READ", {d["code"] for d in report["diagnostics"]})
+        artifacts = {item["path"]: item["sha256"] for item in report["artifacts"]}
+        self.assertEqual(artifacts[relative], digest(original))
+        self.assertEqual(handoff.read_bytes(), modified)
+
+    def test_checkpoint_pending_after_recovery_requires_review_even_if_files_match(self):
+        pending_checkpoints = migration.pending_checkpoints
+        marker = checkpoint_marker(self.git)
+        value = json_bytes({"schema_version": 1, "snapshot_id": str(uuid4())})
+
+        def publish_pending(*args):
+            result = pending_checkpoints(*args)
+            marker.write_bytes(value)
+            return result
+
+        with patch("uaml.migration.pending_checkpoints", side_effect=publish_pending):
+            report = migration.check(self.git, self.registry, "local")
+        self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
+        self.assertIn("CHECKPOINT_TRANSACTION_PENDING", {d["code"] for d in report["diagnostics"]})
+        self.assertEqual(marker.read_bytes(), value)
 
     def test_real_clone_with_crlf_and_fresh_registry_preserves_binding_and_hashes(self):
         remote = self.committed_source()
