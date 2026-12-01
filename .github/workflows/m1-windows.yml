@@ -1,0 +1,34 @@
+name: M1 Windows 11 path and schema acceptance
+
+on:
+  push:
+    branches: [codex/m1-windows-20261201]
+
+permissions:
+  contents: read
+
+jobs:
+  paths-and-schema:
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Verify Git and schema on Windows 11
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $build = (Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion').CurrentBuildNumber
+          $longPaths = (Get-ItemProperty 'HKLM:/SYSTEM/CurrentControlSet/Control/FileSystem').LongPathsEnabled
+          if ([int]$build -lt 22000 -or $longPaths -ne 1) { throw 'Expected a Windows 11 runner with long paths enabled.' }
+          Write-Output "M1_ENV Windows build $build, runner $env:RUNNER_ARCH"
+          python --version
+          git --version
+          python -m pip install .
+          python -m unittest -v tests.test_formats.ParsingTests tests.test_git_and_storage.GitTests.test_subdirectory_and_worktree_root tests.test_git_and_storage.GitTests.test_unborn_and_detached_head tests.test_git_and_storage.GitTests.test_invalid_utf8_rename_is_only_displayed tests.test_git_and_storage.GitTests.test_long_unicode_windows_path_is_fingerprinted tests.test_validation.ValidationTests.test_cli_degradation_keeps_readable_memory_and_files_untouched
