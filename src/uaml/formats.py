@@ -4,6 +4,7 @@ import math
 import os
 import re
 from datetime import datetime, timezone
+from itertools import chain
 from pathlib import Path
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from .errors import UamlError, file_access_error, windows_sharing_error
 from .paths import relative_path
 
 MAX_DOCUMENT = 256 * 1024
+MAX_COLLECTION_DEPTH = 16
 
 
 def now() -> str:
@@ -71,6 +73,24 @@ def finite_float(value):
     return number
 
 
+def validate_tree(value, depth=0):
+    """Require an encodable document with bounded collection nesting."""
+    if isinstance(value, str):
+        if re.search(r"[\ud800-\udfff]", value):
+            raise UamlError("MEMORY_CORRUPT", "Document contains an invalid Unicode character.")
+        return
+    if isinstance(value, dict):
+        children = chain(value, value.values())
+    elif isinstance(value, list):
+        children = value
+    else:
+        return
+    if depth >= MAX_COLLECTION_DEPTH:
+        raise UamlError("MEMORY_CORRUPT", "Document nesting is too deep.")
+    for child in children:
+        validate_tree(child, depth + 1)
+
+
 def parse_yaml(data: str) -> dict:
     try:
         depth = 0
@@ -80,7 +100,7 @@ def parse_yaml(data: str) -> dict:
             if isinstance(token, (yaml.tokens.BlockMappingStartToken, yaml.tokens.BlockSequenceStartToken,
                                   yaml.tokens.FlowMappingStartToken, yaml.tokens.FlowSequenceStartToken)):
                 depth += 1
-                if depth > 16:
+                if depth > MAX_COLLECTION_DEPTH:
                     raise UamlError("MEMORY_CORRUPT", "YAML nesting is too deep.")
             elif isinstance(token, (yaml.tokens.BlockEndToken, yaml.tokens.FlowMappingEndToken,
                                     yaml.tokens.FlowSequenceEndToken)):
@@ -104,6 +124,7 @@ def parse_yaml(data: str) -> dict:
         raise UamlError("MEMORY_CORRUPT", "Invalid YAML document.") from exc
     if not isinstance(value, dict):
         raise UamlError("MEMORY_CORRUPT", "Expected a YAML object.")
+    validate_tree(value)
     return value
 
 
@@ -114,6 +135,7 @@ def parse_json(data: bytes) -> dict:
         raise UamlError("MEMORY_CORRUPT", "Invalid JSON document.") from exc
     if not isinstance(value, dict):
         raise UamlError("MEMORY_CORRUPT", "Expected a JSON object.")
+    validate_tree(value)
     return value
 
 

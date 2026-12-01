@@ -63,6 +63,32 @@ class RecoveryTests(Workspace):
         self.assertEqual(error.exception.code, "UNSAFE_PATH")
         self.assertEqual({p.name: p.read_bytes() for p in moved.iterdir()}, before)
 
+    def test_invalid_escaped_unicode_degrades_recovery_and_blocks_save(self):
+        self.bind()
+        handoff = self.repo / "docs/memory/HANDOFF.md"
+        raw = handoff.read_bytes()
+        self.assertIn(b"source_agent: uaml", raw)
+        corrupt = raw.replace(b"source_agent: uaml", br'source_agent: "\uD800"')
+        handoff.write_bytes(corrupt)
+        report = recover(self.git, self.registry, body_limit=None)
+        self.assertEqual(report["status"], "DEGRADED")
+        self.assertEqual([s["metadata"]["kind"] for s in report["sources"]], ["project_state"])
+        self.assertIn("MEMORY_CORRUPT", {d["code"] for d in report["diagnostics"]})
+        with self.assertRaises(UamlError) as error:
+            checkpoint(self.git, self.registry, "manual")
+        self.assertEqual(error.exception.code, "MEMORY_CORRUPT")
+        self.assertEqual(handoff.read_bytes(), corrupt)
+
+    def test_save_refuses_unreadable_utf8_with_a_stable_diagnostic(self):
+        self.bind()
+        handoff = self.repo / "docs/memory/HANDOFF.md"
+        invalid = handoff.read_bytes() + b"\xff"
+        handoff.write_bytes(invalid)
+        with self.assertRaises(UamlError) as error:
+            checkpoint(self.git, self.registry, "manual")
+        self.assertEqual(error.exception.code, "MEMORY_CORRUPT")
+        self.assertEqual(handoff.read_bytes(), invalid)
+
     def test_manually_unquoted_timestamp_can_be_checkpointed(self):
         self.bind()
         note = self.repo / "docs/memory/HANDOFF.md"

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：JSON／YAML 的 Unicode 和巢狀格式檢查
+
+- 拒絕鍵或值中的孤立代理碼位，並限制 JSON／YAML 容器深度。格式不合法時回報 MEMORY_CORRUPT，恢復仍保留有效的來源。
+
 ### Fixed — 2026-12-01：Repo 記憶檔案邊界
 
 - Repo 的 Manifest、State、Handoff、checkpoint、合作鎖與移機規則路徑在存取前檢查一般檔案及父目錄。工具會拒絕轉向與多重硬連結，即使目標仍在同一 Repo。待完成標記與舊版 Git 目錄內標記也檢查檔案類型。

@@ -2,9 +2,9 @@
 
 狀態：Phase 3 設計契約，2026-10-22 已實作身份、Registry、反向索引、專案記憶與 Knowledge 的限制型驗證。以下是合成範例，不是實際使用者身份、測試或 Git 證據。
 
-雛形額外限制：每份檔案最多 256 KiB、YAML 深度最多 16、extensions 只能是空物件、專案記憶僅接受下列標準三個路徑。不支援自訂位置或未知擴充的寫入，避免擴大範圍。
+雛形額外限制：每份檔案最多 256 KiB、JSON／YAML 的物件或陣列最多 16 層（含根物件）、extensions 只能是空物件、專案記憶僅接受下列標準三個路徑。不支援自訂位置或未知擴充的寫入，避免擴大範圍。
 
-日期與時間在 YAML 解析後維持字串，含時區的 timestamp 欄位仍由 Schema 驗證。JSON／YAML 的數值必須有限；NaN、Infinity 或解析後溢位會回報 MEMORY_CORRUPT。
+日期與時間在 YAML 解析後維持字串，含時區的 timestamp 欄位仍由 Schema 驗證。JSON／YAML 的數值必須有限；NaN、Infinity 或解析後溢位會回報 MEMORY_CORRUPT。鍵和值須能編成有效 UTF-8。孤立的代理碼位即使以跳脫序列寫入，也會回報 MEMORY_CORRUPT。
 
 ## 共通約束
 

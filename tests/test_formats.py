@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from uaml.errors import UamlError
-from uaml.formats import frontmatter, parse_json, parse_yaml, read_bytes
+from uaml.formats import frontmatter, json_bytes, parse_json, parse_yaml, read_bytes
 from uaml.paths import inside, relative_path
 
 
@@ -42,6 +42,37 @@ class ParsingTests(unittest.TestCase):
         for value in (parse_json(b'{"number": 1.25, "nested": [-2e-3, 0, true, null]}'),
                       parse_yaml("number: 1.25\nnested: [-0.002, 0, true, null]")):
             self.assertEqual(value, {"number": 1.25, "nested": [-0.002, 0, True, None]})
+
+    def test_unpaired_surrogates_are_rejected_in_keys_and_nested_values(self):
+        cases = (
+            (parse_json, br'{"\ud800": "value"}'),
+            (parse_json, br'{"many": ["value", {"nested": "\udfff"}]}'),
+            (parse_yaml, r'"\uD800": value'),
+            (parse_yaml, r'many: [value, {nested: "\uDFFF"}]'),
+        )
+        for parser, source in cases:
+            with self.subTest(parser=parser.__name__, source=source), self.assertRaises(UamlError) as error:
+                parser(source)
+            self.assertEqual(error.exception.code, "MEMORY_CORRUPT")
+
+    def test_valid_non_bmp_unicode_round_trips_through_utf8(self):
+        expected = {"火箭": "🚀"}
+        self.assertEqual(parse_json(br'{"\u706b\u7bad":"\ud83d\ude80"}'), expected)
+        self.assertEqual(parse_yaml(r'火箭: "\U0001F680"'), expected)
+        self.assertEqual(parse_json(json_bytes(expected)), expected)
+
+    def test_collection_depth_limit_applies_to_json_and_yaml(self):
+        for parser, wrap in ((parse_json, lambda sequence: ('{"items": ' + sequence + '}').encode()),
+                             (parse_yaml, lambda sequence: "items: " + sequence)):
+            for nested in (15, 16):
+                source = wrap("[" * nested + "null" + "]" * nested)
+                with self.subTest(parser=parser.__name__, nested=nested):
+                    if nested == 15:
+                        self.assertIn("items", parser(source))
+                    else:
+                        with self.assertRaises(UamlError) as error:
+                            parser(source)
+                        self.assertEqual(error.exception.code, "MEMORY_CORRUPT")
 
     def test_unicode_frontmatter_and_crlf(self):
         header, body = frontmatter("---\r\ntitle: 中文\r\n---\r\n# 內容\r\n".encode())

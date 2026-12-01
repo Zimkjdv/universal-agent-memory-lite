@@ -4,7 +4,7 @@ from pathlib import Path
 from .binding import load_project
 from .errors import UamlError
 from .formats import (digest, fields, frontmatter, identifier, json_bytes, memory,
-                      parse_json, read_bytes, safe_metadata)
+                      parse_json, read_bytes, safe_metadata, text)
 from .paths import inside, local_key, require_local_registry, require_private_registry, unlinked_file
 from .private_storage import artifact_directory, verify_private_permissions
 from .project_memory import (checkpoint_marker, clear_checkpoint_marker, pending_checkpoint,
@@ -65,7 +65,7 @@ def inspect(git, registry_path: Path, transaction_id: str):
             before = read_bytes(inside(registry_path.parent, entry["before_blob"]))
             if digest(before) != entry["before_hash"]:
                 raise UamlError("REPAIR_CONFLICT", "Before-image hash differs; inspect backups manually.")
-        safe_metadata(after.decode("utf-8-sig"))
+        safe_metadata(text(after))
         if index < 2:
             header, _ = frontmatter(after)
             memory(header, ("project_state", "handoff")[index], manifest["project"]["id"])

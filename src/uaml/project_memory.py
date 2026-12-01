@@ -7,7 +7,7 @@ from .binding import link_path, load_project
 from .errors import UamlError
 from .formats import (check_document_size, digest, fields, frontmatter, identifier, json_bytes, markdown,
                       memory, now, parse_json, project, public_name, read_bytes,
-                      safe_metadata, timestamp, vault, yaml_bytes)
+                      safe_metadata, text, timestamp, vault, yaml_bytes)
 from .git_state import Git
 from .paths import inside, require_local_registry, require_private_registry, unlinked_directory, unlinked_file
 from .private_storage import artifact_directory
@@ -188,7 +188,7 @@ def _save(git, registry_path, manifest, agent, marker, transactions, initial):
         if old is None:
             header, body = {"revision": 0}, default
         else:
-            safe_metadata(old.decode("utf-8-sig"))
+            safe_metadata(text(old))
             header, body = frontmatter(old)
             memory(header, kind, manifest["project"]["id"])
             prior_snapshots.append(header["snapshot_id"])
