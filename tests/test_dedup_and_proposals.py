@@ -41,6 +41,23 @@ class DedupTests(KnowledgeWorkspace):
                     worker.terminate()
                     worker.communicate(timeout=5)
 
+    def test_import_serializes_against_checkout_grant_changes(self):
+        header, body = self.note()
+        source = self.source(header, body)
+        registry_before = self.registry.read_bytes()
+
+        def compete_with_trust(*args, **kwargs):
+            with self.assertRaises(UamlError) as error:
+                trust(self.git, self.registry, "read")
+            self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+            return write(*args, **kwargs)
+
+        with patch("uaml.knowledge.write", side_effect=compete_with_trust) as publisher:
+            self.assertEqual(add(self.git, self.registry, source)["status"], "KNOWLEDGE_ADDED")
+        publisher.assert_called_once()
+        self.assertEqual(self.registry.read_bytes(), registry_before)
+        self.assertEqual(trust(self.git, self.registry, "read")["knowledge_access"], "read")
+
     def test_exact_content_new_id_returns_existing_authority(self):
         header, body = self.note()
         original = add(self.git, self.registry, self.source(header, body))
@@ -140,6 +157,21 @@ class ProposalTests(KnowledgeWorkspace):
         self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
         with patch("uaml.knowledge.MAX_SCAN_BYTES", cap + 1):
             self.assertEqual(apply(self.git, self.registry, plan["proposal_id"], plan["plan_hash"])["status"], "KNOWLEDGE_APPLIED")
+
+    def test_apply_serializes_against_checkout_grant_changes(self):
+        header, body = self.revision()
+        plan = propose(self.git, self.registry, self.source(header, body))
+
+        def compete_with_trust(*args, **kwargs):
+            with self.assertRaises(UamlError) as error:
+                trust(self.git, self.registry, "read")
+            self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+            return write(*args, **kwargs)
+
+        with patch("uaml.proposals.write", side_effect=compete_with_trust) as publisher:
+            self.assertEqual(apply(self.git, self.registry, plan["proposal_id"], plan["plan_hash"])["status"], "KNOWLEDGE_APPLIED")
+        publisher.assert_called_once()
+        self.assertEqual(trust(self.git, self.registry, "read")["knowledge_access"], "read")
 
     def test_repeated_apply_is_a_read_only_success(self):
         header, body = self.revision()

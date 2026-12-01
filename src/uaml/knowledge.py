@@ -231,7 +231,7 @@ def add(git, registry_path: Path, source: Path, allow_similar=False, expected_ca
         raise UamlError("SCHEMA_INVALID", "A new note needs revision 1 and this project as a source.")
     if header["status"] in ("deprecated", "superseded") or header["supersedes"]:
         raise UamlError("SCHEMA_INVALID", "New imports must be active and cannot rewrite lifecycle relations.")
-    with lock(unlinked_file(vault_path, ".uaml/write.lock")):
+    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(unlinked_file(vault_path, ".uaml/write.lock")):
         # Recheck authorization under the same lock as the final write.
         current_manifest, current_vault, current_root = authorize(git, registry_path, True)
         if current_manifest != manifest or current_root != root or current_vault != vault_path:

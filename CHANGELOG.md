@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：Knowledge 寫入與授權變更的並行控制
+
+- Knowledge 新增和提案套用先取得 Repo 鎖，再取得 Vault 鎖，與知識替代一致。發布期間，同 checkout 的 trust、checkpoint 與 Fork 等合作操作會回報衝突。
+
 ### Fixed — 2026-12-01：私有計畫與 journal 路徑
 
 - Registry home 及私有計畫、payload、journal 的讀取會拒絕轉向目錄與多重硬連結。移機預檢也使用相同檢查。CLI 保留明確設定的路徑供檢查。
