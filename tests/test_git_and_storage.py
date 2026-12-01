@@ -206,6 +206,28 @@ class StorageTests(Workspace):
             process.terminate()
             process.communicate(timeout=5)
 
+    def test_replacement_lock_with_copied_token_is_not_opened_or_removed(self):
+        path = self.base / "owner.lock"
+        moved = self.base / "retired.lock"
+        with patch.object(Path, "open", autospec=True, side_effect=Path.open) as opened:
+            with lock(path):
+                path.rename(moved)
+                path.write_bytes(moved.read_bytes())
+                opened.reset_mock()
+            opened.assert_not_called()
+        self.assertEqual(path.read_bytes(), moved.read_bytes())
+        self.assertFalse(path.samefile(moved))
+
+    def test_linked_lock_is_not_opened_during_cleanup(self):
+        path = self.base / "owner.lock"
+        alias = self.base / "alias.lock"
+        with patch.object(Path, "open", autospec=True, side_effect=Path.open) as opened:
+            with lock(path):
+                os.link(path, alias)
+                opened.reset_mock()
+            opened.assert_not_called()
+        self.assertTrue(path.samefile(alias))
+
     def test_replaced_lock_is_not_removed(self):
         path = self.base / "writer.lock"
         with lock(path):

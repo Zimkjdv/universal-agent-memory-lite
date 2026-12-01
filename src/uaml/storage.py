@@ -1,5 +1,6 @@
 """Cooperative single-machine writes. Never steal an existing lock."""
 import os
+import stat
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,14 +19,33 @@ def lock(path: Path):
     try:
         with path.open("xb") as stream:
             stream.write(payload)
+            original = os.fstat(stream.fileno())
     except FileExistsError as exc:
         raise UamlError("WRITE_CONFLICT", "A write lock exists; inspect its owner before recovery.") from exc
     try:
         yield
     finally:
-        # Do not remove a lock replaced by another writer or recovery operation.
-        if path.exists() and path.read_bytes() == payload:
+        release_lock(path, original, payload)
+
+
+def release_lock(path, original, payload):
+    """Only remove the regular file this process created with the same token."""
+    def matches(info):
+        return (stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                and not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                and os.path.samestat(info, original))
+
+    try:
+        info = path.lstat()
+        if not matches(info) or info.st_size != len(payload):
+            return
+        with path.open("rb") as stream:
+            if not matches(os.fstat(stream.fileno())) or stream.read(len(payload) + 1) != payload:
+                return
+        if matches(path.lstat()):
             path.unlink()
+    except FileNotFoundError:
+        return
 
 
 def write(path: Path, data: bytes, expected: str | None, backups: Path | None = None, *, private=False):
