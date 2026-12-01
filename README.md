@@ -72,9 +72,16 @@ python -m venv .venv
 .\.venv\Scripts\python.exe examples/demo.py
 ```
 
-示範只使用臨時 Repository／Vault。實際試用見 [INSTALL.md](INSTALL.md)。目前可用命令：`vault init/register/relocate/compare/select`、`project init/trust/fork`、`doctor`、`resolve`、`validate`、`checkpoint`、`recover`、`repair`，支援 JSON 與非零錯誤碼。validate 預設唯讀，--knowledge 額外檢查已授權的知識關聯；repair 與 fork 套用需明確提供預覽 plan_hash。完整規格中的其餘命令仍是提案。
+示範使用臨時 Repository、Vault 與 Registry。要在自己的測試專案試用，可依序執行下列步驟。
 
-trust 預設只授予該專案反向索引讀取；明確使用 `project trust --knowledge read/write` 才開放綁定的 Knowledge 子樹。可用 `knowledge add/search/get` 保存及查詢有來源、適用環境與驗證資訊的 Markdown；不授權 Vault 其他區域。雛形沒有 Hooks、MCP Server 或背景服務，不自動修改既有 Agent 入口。
+1. 在 Windows 安裝 Python 3.11 以上與 Git，將 UAML 安裝到專案的虛擬環境。[Windows 安裝](INSTALL.md#windows-本地安裝)
+2. 用 `vault init`、`vault register`、`project init` 建立綁定，審閱 Manifest 和 Vault 反向索引後，用 `project trust` 核准目前 checkout。[初始化與授權](INSTALL.md#手動試用流程)
+3. 更新 State／Handoff 的正文，以 `checkpoint` 保存，再以 `recover` 或 `recover --compact` 讀回。[保存與恢復](INSTALL.md#保存與恢復)
+4. `project trust --knowledge none` 保留反向專案索引的讀取授權並關閉 Knowledge 存取。`project untrust` 撤銷目前 checkout 的索引及 Knowledge 授權，本地 Repository 已保存的記憶仍可讀取。[撤銷授權](INSTALL.md#撤銷授權)
+
+`uaml --help` 列出所有命令群組，包括 `vault`、`project`、`knowledge`、`registry`、`migration`、`adapter`、`doctor`、`resolve`、`validate`、`checkpoint`、`recover`、`repair`。唯讀 `validate --knowledge` 可檢查已授權的知識關聯。Repair 與 Fork 的套用需要預覽產生的 `plan_hash`。
+
+明確使用 `project trust --knowledge read` 或 `project trust --knowledge write` 才開放綁定的 Knowledge 子樹。可用 `knowledge add/search/get` 保存及查詢有來源、適用環境與驗證資訊的 Markdown。
 
 完全重複會回傳既有 ID；近似內容需審查後明確保留，版本與環境差異不自動合併。修改筆記先使用 `knowledge propose` 檢視差異，再以 `knowledge apply --expect-plan` 套用；若來源、Vault、目標或知識目錄改變，需重新提案。
 
@@ -90,11 +97,19 @@ trust 預設只授予該專案反向索引讀取；明確使用 `project trust -
 
 恢復以 head_evidence 說明保存前 Commit 與目前 HEAD 的關係；只含指定 UAML 記憶／入口檔案或空提交的祖先歷史不誤報過時。程式碼曾改動再還原、分岔、缺失或超限仍要求審查，Git／實際檔案與完整性檢查不省略。
 
-`adapter --agent all` 預覽 Codex／Claude 的獨立手動入口，`--apply --expect-plan` 才建立檔案；兩者共用一份流程，不修改既有 Agent 規範或全域設定。詳見接管指南；真實 Agent 自動載入與雙向對話驗收仍未完成。
+`adapter --agent all` 預覽 Codex／Claude 的獨立手動入口，`--apply --expect-plan` 建立兩者共用的流程與入口文件。[接管指南](docs/AGENT-GUIDE.md)
 
 `registry audit` 唯讀檢查本機 Registry／已知私有 artifacts 的授權風險，不讀正文、不改 ACL；未知或不完整檢查明示。這是權限稽核，完整安全化仍需作業系統設定與驗收。
 
 `migration check --mode github/local` 檢查來源是否有尚待處理的保存／Git／綁定問題；模式擇一，知識檢查需 --knowledge 與既有 grant。`migration rules` 預覽四檔 bytes 保護規則，明確套用才建立且保留既有自訂檔。工具不複製、推送或自動授權，詳細流程見遷移指南。
+
+## 已驗證的接管與遷移情境
+
+| 情境 | 驗收範圍 |
+| --- | --- |
+| Windows 10 上的 Codex CLI | 兩次獨立的新對話透過限於合成資料的本機工具保存、恢復同一快照。Windows 原生 shell 路徑受沙箱限制，桌面端與 Windows 11 的新對話驗收待補。[T01 紀錄](docs/ACCEPTANCE-TESTS.md#t01-真實-codex-cli-新對話2026-11-14) |
+| Windows 10 到 Windows 11 ARM64 | 全新虛擬機從 GitHub Clone、重新註冊 Vault 並核准 checkout，成功恢復及核對雜湊。[T03 紀錄](docs/ACCEPTANCE-TESTS.md#t03-github-clone-與-windows-11-恢復2026-12-01) |
+| Codex → Claude Code → Codex | 雙向接管本輪暫緩。[T02 狀態](docs/ACCEPTANCE-TESTS.md#t02-暫緩) |
 
 ## 授權與研究來源
 

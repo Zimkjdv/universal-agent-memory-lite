@@ -2,13 +2,6 @@
 
 目前可安裝版本為 `0.1.0.dev0`，首版目標為 `v0.1.0`。2026-12-01 對照 GitHub main `c75db5e`、CLI 與驗收記錄更新。2026-10-22 的授權涵蓋部分 Phase 5 雛形；完整 MVP 及發布仍待核准。歷次交付、測試數與提交見 [CHANGELOG](CHANGELOG.md)。
 
-## 建議優先順序
-
-以下是待做工作及驗收條件。首版的使用者介面是命令列和 Markdown 接管文件。[產品需求](docs/PRODUCT-REQUIREMENTS.md)
-
-- [ ] **P2　對齊新手指南、已實作命令與接管證據。** README 的命令總覽未列 `project untrust`，安裝指南已有完整撤權步驟。README 對真實接管只寫「仍待完成」，使用者難以分辨已有證據的 Codex CLI 路徑與仍待測的雙向交接。[README](README.md) · [安裝指南](INSTALL.md) · [實機驗收](docs/ACCEPTANCE-TESTS.md)
-  - [ ] 驗收：讀者可由首頁走完「安裝 → 初始化 → 授權 → 保存 → 恢復 → 撤權」，理解 `trust --knowledge none` 與 `untrust` 各自保留哪些存取權。每個指令範例用實際 parser 核對，接管狀態連到對應平台與驗收記錄。
-
 ## Phase 1–7 與 M0–M8 出口
 
 Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作計畫。Phase 5 目前有可用雛形，Phase 6 要核對正式驗收，Phase 7 要完成文件與發布。下列里程碑保留原出口；審核可引用既有測試及歷史交付，只需補缺口。[實作計畫](docs/IMPLEMENTATION-PLAN.md) · [決策清單](docs/DECISIONS.md)
