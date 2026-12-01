@@ -1,0 +1,42 @@
+name: T03 Windows 11 migration evidence
+
+on:
+  push:
+    branches: [codex/t03-windows-20261201]
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: windows-11-arm
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Clone a published checkpoint and restore the synthetic Vault
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $build = (Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion').CurrentBuildNumber
+          if ([int]$build -lt 22000) { throw "Expected Windows 11, observed build $build" }
+          Write-Output "Windows 11 build $build, runner architecture $env:RUNNER_ARCH"
+          $root = Join-Path $env:RUNNER_TEMP 'uaml-t03-destination'
+          $repo = Join-Path $root 'North checkout'
+          $vault = Join-Path $root 'North vault'
+          $registry = Join-Path $root 'Private binding/registry.json'
+          $archive = Join-Path $root 'synthetic-vault.zip'
+          $venv = Join-Path $root 'clean-runtime'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          git clone --config core.autocrlf=true --single-branch --branch $env:GITHUB_REF_NAME "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git" $repo
+          if ((git -C $repo rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'The clone has a different commit.' }
+          $archiveUrl = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/tests/fixtures/synthetic-vault.zip"
+          Invoke-WebRequest -Uri $archiveUrl -OutFile $archive -MaximumRetryCount 3 -RetryIntervalSec 2
+          python -m zipfile -e $archive $vault
+          python -m venv $venv
+          $python = Join-Path $venv 'Scripts/python.exe'
+          & $python -m pip install $repo
+          & $python (Join-Path $repo 'scripts/verify_t03_fixture.py') $repo $vault $registry
