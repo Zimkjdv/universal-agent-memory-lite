@@ -40,6 +40,43 @@ class GitTests(Workspace):
         self.assertEqual(changes[0]["path"], "renamed.py")
         self.assertEqual(changes[0]["original_path"], "app.py")
 
+    def test_batched_index_queries_preserve_the_original_fingerprint(self):
+        names = [f"{index:02} staged 中文 {index}.txt" for index in range(15)]
+        for name in names:
+            (self.repo / name).write_bytes(name.encode("utf-8"))
+        self.git_cmd("add", "--", *names[::2])
+        (self.repo / "app.py").write_bytes(b"unstaged change")
+        expected = self.git.observe()
+        with (patch("uaml.git_state.MAX_STAGE_ARGUMENT_UNITS", 100),
+              patch.object(self.git, "run", wraps=self.git.run) as invoke):
+            actual = self.git.observe()
+        calls = [call for call in invoke.call_args_list if call.args[0] == "ls-files"]
+        self.assertGreater(len(calls), 1)
+        self.assertIsNotNone(expected["snapshot"]["working_tree_fingerprint"])
+        self.assertEqual(actual, expected)
+
+    @unittest.skipUnless(os.name == "nt", "Windows command-line length")
+    def test_large_real_windows_status_can_be_fingerprinted(self):
+        for index in range(300):
+            path = self.repo / f"{index:03} 資料 {'x' * 110}.txt"
+            path.write_bytes(b"fixture")
+        self.git_cmd("add", "--all")
+        report = self.git.observe()
+        self.assertEqual(len(report["changes"]), 300)
+        self.assertIsNotNone(report["snapshot"]["working_tree_fingerprint"])
+        self.assertIsNone(report["fingerprint_warning"])
+
+    def test_over_budget_change_count_retains_status_without_opening_files(self):
+        for name in ("a.txt", "b.txt"):
+            (self.repo / name).write_bytes(b"fixture")
+        with (patch("uaml.git_state.MAX_FINGERPRINT_PATHS", 1),
+              patch.object(Path, "open", side_effect=AssertionError("over-budget content read"))):
+            report = self.git.observe()
+        self.assertEqual(len(report["changes"]), 2)
+        self.assertEqual(report["snapshot"]["working_tree"], "dirty")
+        self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
+        self.assertIsNotNone(report["fingerprint_warning"])
+
     def test_environment_files_are_not_fingerprinted(self):
         (self.repo / ".env").write_text("PRIVATE=value")
         result = self.git.observe()

@@ -11,6 +11,8 @@ MAX_MEMORY_COMMITS = 128
 MAX_HISTORY_BYTES = 256 * 1024
 MAX_WORKTREE_FILE_BYTES = 4 * 1024 * 1024
 MAX_WORKTREE_BYTES = 16 * 1024 * 1024
+MAX_FINGERPRINT_PATHS = 2048
+MAX_STAGE_ARGUMENT_UNITS = 8192
 
 
 def memory_history_paths(manifest):
@@ -90,6 +92,35 @@ class Git:
             "upstream": decode(self.run("rev-parse", "--abbrev-ref", "@{upstream}", optional=True)),
         }
 
+    def staged_evidence(self, paths):
+        # Leave room for Git's fixed arguments and Windows command-line quoting.
+        batches, batch, units = [], [], 0
+        for path in dict.fromkeys(paths):
+            argument = f":(literal){path}"
+            cost = len(subprocess.list2cmdline([argument]).encode("utf-16-le")) // 2 + 1
+            if cost > MAX_STAGE_ARGUMENT_UNITS:
+                raise UamlError("GIT_PATH_LIMIT", "A changed path exceeds the Git index query budget.")
+            if units + cost > MAX_STAGE_ARGUMENT_UNITS:
+                batches.append(batch)
+                batch, units = [], 0
+            batch.append(argument)
+            units += cost
+        if batch:
+            batches.append(batch)
+        if len(batches) == 1:
+            return self.run("ls-files", "--stage", "-z", "--", *batches[0])
+        entries = set()
+        for batch in batches:
+            raw = self.run("ls-files", "--stage", "-z", "--", *batch)
+            entries.update(record for record in raw.split(b"\0") if record)
+
+        def index_order(record):
+            metadata, path = record.split(b"\t", 1)
+            return path, metadata.rsplit(b" ", 1)[-1]
+
+        # Keep the same path/stage byte order as one unbatched query.
+        return b"".join(record + b"\0" for record in sorted(entries, key=index_order))
+
     def observe(self, excluded=()):
         references = self.references()
         raw = self.run("status", "--porcelain=v1", "-z", "--untracked-files=all")
@@ -115,10 +146,14 @@ class Git:
         # Fingerprint full content of changed files; never emit their contents.
         parts = []
         total = 0
-        if relevant:
-            parts.append(self.run("ls-files", "--stage", "-z", "--",
-                                  *(f":(literal){item['path']}" for item in relevant)))
-        for item in relevant:
+        if len(relevant) > MAX_FINGERPRINT_PATHS:
+            warning = "Too many changed paths to fingerprint; inspect the worktree separately."
+        elif relevant:
+            try:
+                parts.append(self.staged_evidence(item["path"] for item in relevant))
+            except UamlError:
+                warning = "Changed index entries could not be fingerprinted; inspect the worktree separately."
+        for item in relevant if warning is None else ():
             parts.append(repr(sorted(item.items())).encode("utf-8"))
             try:
                 target = inside(self.root, item["path"])

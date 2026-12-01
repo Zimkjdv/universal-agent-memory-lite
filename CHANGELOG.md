@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：Windows 大量 Git 變更的指紋檢查
+
+- 將 index 查詢拆成 Windows 可處理的命令列批次，保留 Git 原有路徑與 stage 的排序。超過 2,048 個變更路徑時保留變更清單，內容指紋標為未確認。
+
 ### Fixed — 2026-12-01：初始化衝突的預先檢查
 
 - project init 在持有 Repo 與 Vault 鎖時，再核對選定 Vault、身份檔原文及全部目標。如果互動期間出現現有工作或 Vault 身份變動，停止在發布 manifest 和反向索引之前。
