@@ -75,3 +75,34 @@ class KnowledgeScopeTests(KnowledgeWorkspace):
             search(self.git, self.registry, "Python")
         self.assertEqual(error.exception.code, "UNSAFE_PATH")
         self.assertEqual(root.read_bytes(), b"keep this user file")
+
+
+    def test_linked_note_is_not_read_by_any_knowledge_entrypoint(self):
+        # Hard links are available to normal users on both NTFS and Linux.
+        header, body = self.note()
+        source = self.source(header, body)
+        root = self.vault / "UAML/Knowledge"
+        root.mkdir()
+        target = root / source.name
+        os.link(source, target)
+        original = source.read_bytes()
+        incoming = self.base / "import.md"
+        incoming.write_bytes(original)
+
+        def guarded_read(path, *args):
+            self.assertNotEqual(path, target, "linked note opened")
+            return read_at_most(path, *args)
+
+        with (patch("uaml.formats.read_at_most", side_effect=guarded_read),
+              patch("uaml.knowledge.read_at_most", side_effect=guarded_read)):
+            for operation in (lambda: get(self.git, self.registry, header["id"]),
+                              lambda: add(self.git, self.registry, incoming)):
+                with self.assertRaises(UamlError) as error:
+                    operation()
+                self.assertEqual(error.exception.code, "UNSAFE_PATH")
+            report = search(self.git, self.registry, "Python")
+            self.assertEqual(report["status"], "DEGRADED")
+            self.assertEqual(report["results"], [])
+            self.assertIn("UNSAFE_PATH", {d["code"] for d in report["diagnostics"]})
+        self.assertTrue(source.samefile(target))
+        self.assertEqual(source.read_bytes(), original)

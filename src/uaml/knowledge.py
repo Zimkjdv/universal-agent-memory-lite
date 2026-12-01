@@ -1,6 +1,7 @@
 """Flat Markdown knowledge store; scans only explicitly authorized UAML roots."""
 import os
 import re
+import stat
 from itertools import islice
 from pathlib import Path
 
@@ -143,7 +144,21 @@ def authorize(git, registry_path: Path, write_access=False, *, allow_pending=Fal
     return manifest, vault_path, unlinked_directory(vault_path, result["vault_layout"]["knowledge"])
 
 
+def require_note_file(path: Path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError as exc:
+        raise UamlError("MEMORY_MISSING", "Knowledge note is missing.") from exc
+    except PermissionError as exc:
+        raise UamlError("READ_DENIED", "Cannot inspect the knowledge note.") from exc
+    except OSError as exc:
+        raise UamlError("READ_FAILED", "Cannot inspect the knowledge note.") from exc
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400 or info.st_nlink != 1:
+        raise UamlError("UNSAFE_PATH", "Knowledge entries must be ordinary files with a single link.")
+
+
 def record(path: Path):
+    require_note_file(path)
     return parse_record(path, read_bytes(path))
 
 
@@ -169,8 +184,7 @@ def scan(root: Path):
     for entry in sorted(entries[:MAX_FILES], key=lambda item: item.name):
         try:
             path = inside(root, entry.name)
-            if not entry.is_file(follow_symlinks=False):
-                raise UamlError("UNSAFE_PATH", "Nested directories or linked notes require manual review.")
+            require_note_file(path)
             if not entry.name.lower().endswith(".md"):
                 continue
             remaining = MAX_SCAN_BYTES - total_bytes
@@ -205,8 +219,12 @@ def add(git, registry_path: Path, source: Path, allow_similar=False, expected_ca
         if current_root != root or current_vault != vault_path:
             raise UamlError("WRITE_CONFLICT", "Vault selection changed during import.")
         target = inside(root, f"{header['id']}.md")
-        if target.exists():
+        try:
             existing = record(target)
+        except UamlError as exc:
+            if exc.code != "MEMORY_MISSING":
+                raise
+        else:
             if existing["sha256"] == digest(raw):
                 return {"status": "KNOWLEDGE_DUPLICATE", "id": header["id"], "sha256": existing["sha256"]}
             raise UamlError("WRITE_CONFLICT", "This ID exists; use knowledge propose for a reviewed revision.")

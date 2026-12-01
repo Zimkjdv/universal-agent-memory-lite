@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：Knowledge 筆記檔案邊界
+
+- 單篇讀取、匯入比對與目錄掃描在開啟筆記前拒絕 symlink、多重硬連結、Windows reparse point 及非一般檔案。掃描回報不完整，並保留其他可安全讀取的結果。
+
 ### Fixed — 2026-11-21：checkpoint 與唯讀 Git 目錄相容
 
 - 新 checkpoint 將暫時標記寫入專案 .uaml/checkpoint-pending.json，成功後清除；保留原 journal／payload 及 worktree 隔離。
