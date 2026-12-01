@@ -1,0 +1,32 @@
+name: M2 Windows 11 checkout binding acceptance
+
+on:
+  push:
+    branches: [codex/m2-windows-20261201]
+
+permissions:
+  contents: read
+
+jobs:
+  binding:
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify checkout authorization and Vault binding
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $build = (Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion').CurrentBuildNumber
+          if ([int]$build -lt 22000) { throw 'Expected a Windows 11 runner.' }
+          Write-Output "M2_ENV Windows build $build, runner $env:RUNNER_ARCH"
+          python --version
+          git --version
+          $venv = Join-Path $env:RUNNER_TEMP 'uaml-m2-runtime'
+          python -m venv $venv
+          $exe = Join-Path $venv 'Scripts/python.exe'
+          & $exe -m pip install .
+          & $exe -m unittest -v tests.test_binding.BindingTests.test_end_to_end_and_readonly_resolution tests.test_binding.BindingTests.test_relocation_preserves_portable_manifest tests.test_binding.BindingTests.test_cli_vault_registration_and_relocation_in_both_output_modes tests.test_binding.BindingTests.test_duplicate_registration_and_multiple_copies tests.test_binding.BindingTests.test_wrong_vault_id_relocation_preserves_registry tests.test_binding.BindingTests.test_untrust_revokes_only_the_current_checkout_without_opening_vault tests.test_binding.BindingTests.test_unapproved_checkout_never_reads_vault tests.test_binding.BindingTests.test_copied_fork_requires_new_grant tests.test_forking.ForkTests.test_source_vault_is_never_read_and_may_be_offline
