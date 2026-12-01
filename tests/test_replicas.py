@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -68,6 +69,21 @@ class ReplicaTests(Workspace):
         self.assertEqual(report["missing_count"], 1)
         self.assertEqual(resolve(self.git, self.registry)["status"], "RESOLVED")
         self.assertFalse(self.vault.exists())
+
+    def test_replicas_do_not_compare_linked_reverse_index_bytes(self):
+        registry.register(self.registry, self.vault, select=True)
+        index = next((self.copy / "UAML/Projects").glob("*/PROJECT.md"))
+        os.link(index, self.copy / "unrelated.md")
+        original_read = replicas.read_bytes
+
+        def guarded_read(path, *args):
+            self.assertNotEqual(path, index, "linked replica index opened")
+            return original_read(path, *args)
+
+        with patch("uaml.replicas.read_bytes", side_effect=guarded_read):
+            report = replicas.compare(self.git, self.registry)
+        self.assertEqual(report["status"], "REPLICA_UNVERIFIED")
+        self.assertIn("UNSAFE_PATH", {d["code"] for d in report["diagnostics"]})
 
     def test_wrong_identity_copy_is_unverified_and_not_read_as_project_memory(self):
         metadata = self.copy / ".uaml/vault.yaml"

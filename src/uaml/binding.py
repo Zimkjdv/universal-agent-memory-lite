@@ -4,7 +4,7 @@ from . import registry
 from .errors import UamlError
 from .formats import digest, frontmatter, now, parse_yaml, project, project_link, read_bytes, text
 from .git_state import Git
-from .paths import inside, local_key, require_local_registry
+from .paths import inside, local_key, require_local_registry, unlinked_file
 from .storage import lock
 
 
@@ -14,7 +14,7 @@ def load_project(git: Git):
 
 
 def link_path(vault_path, vault_data, manifest):
-    return inside(vault_path, f"{vault_data['layout']['projects']}/{manifest['binding']['project_memory_id']}/PROJECT.md")
+    return unlinked_file(vault_path, f"{vault_data['layout']['projects']}/{manifest['binding']['project_memory_id']}/PROJECT.md")
 
 
 def verify_vault(value, manifest):

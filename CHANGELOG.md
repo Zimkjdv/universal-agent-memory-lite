@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：Vault 反向索引檔案邊界
+
+- 讀取與建立 PROJECT.md 前檢查 Vault 內父目錄及檔案，拒絕連結、reparse point、多重硬連結與非一般檔案。授權、初始化、副本、Fork 及驗證共用這項限制。
+
 ### Fixed — 2026-12-01：寫入前檢查 Knowledge 目錄容量
 
 - 新增、提案與知識替代在準備或寫入前核對目錄項與總 bytes 上限。超出時回報 KNOWLEDGE_CAPACITY，保留原 catalog。替代交易逐步檢查兩份 payload 的發布順序，避免中間狀態無法掃描。

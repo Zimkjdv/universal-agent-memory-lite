@@ -32,6 +32,17 @@ class Workspace(unittest.TestCase):
         registry.register(self.registry, self.vault)
         self.git = Git(self.repo)
 
+    def link_directory(self, link, target):
+        self.assertTrue(link.is_relative_to(self.base))
+        self.assertTrue(target.is_relative_to(self.base))
+        if os.name == "nt":
+            result = subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(target)], capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.addCleanup(link.rmdir)
+        else:
+            link.symlink_to(target, target_is_directory=True)
+            self.addCleanup(link.unlink)
+
     def git_cmd(self, *args, cwd=None):
         return subprocess.run(["git", *args], cwd=cwd or self.repo,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True).stdout

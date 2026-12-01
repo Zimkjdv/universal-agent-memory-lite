@@ -49,6 +49,25 @@ def unlinked_directory(root: Path, relative: str) -> Path:
     return target
 
 
+def unlinked_file(root: Path, relative: str) -> Path:
+    """Require ordinary parents and a single-link regular file, if it exists."""
+    directory, _, name = relative_path(relative).rpartition("/")
+    parent = unlinked_directory(root, directory) if directory else root.resolve()
+    path = parent / name
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return path
+    except PermissionError as exc:
+        raise UamlError("READ_DENIED", "Cannot inspect a managed file.") from exc
+    except OSError as exc:
+        raise UamlError("READ_FAILED", "Cannot inspect a managed file.") from exc
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise UamlError("UNSAFE_PATH", "The managed path must be an ordinary file with a single link.")
+    return path
+
+
 def local_key(path: Path) -> str:
     return os.path.normcase(str(path.resolve()))
 

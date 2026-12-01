@@ -40,7 +40,7 @@ resolve(repository_path, registry_path?, mode="read")
 5. 檢查存在性、可讀性、路徑型態、canonical path 及連結邊界。
 6. 核對 Vault ID，不依名稱猜測。
 7. 多候選未選定時要求選擇；已知分歧不得用 mtime 自動選最新。
-8. 核對反向索引的 project_id、vault_id、project_memory_id；多副本比對已授權身份及本專案索引，若分歧需當前 hash 的權威確認。
+8. 反向索引 PROJECT.md 及 Vault 內父路徑須使用一般檔案及目錄。遇到 junction、symlink、其他 reparse point 或多重硬連結會回報 UNSAFE_PATH。核對反向索引的 project_id、vault_id、project_memory_id；多副本比對已授權身份及本專案索引，若分歧需當前 hash 的權威確認。
 9. 驗證記憶 Schema、缺失與 checkpoint 完整性。
 10. 返回能力與位置，由 Recovery 載入必要資料並核對 Git／檔案。
 

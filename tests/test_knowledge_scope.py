@@ -1,5 +1,4 @@
 import os
-import subprocess
 from uuid import uuid4
 from unittest.mock import patch
 
@@ -12,17 +11,6 @@ from .test_knowledge import KnowledgeWorkspace
 
 
 class KnowledgeScopeTests(KnowledgeWorkspace):
-    def link_directory(self, link, target):
-        self.assertTrue(link.is_relative_to(self.base))
-        self.assertTrue(target.is_relative_to(self.base))
-        if os.name == "nt":
-            result = subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(target)], capture_output=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.addCleanup(link.rmdir)
-        else:
-            link.symlink_to(target, target_is_directory=True)
-            self.addCleanup(link.unlink)
-
     def test_linked_knowledge_root_is_rejected_before_content_read_or_write(self):
         private = self.vault / "Personal"
         private.mkdir()

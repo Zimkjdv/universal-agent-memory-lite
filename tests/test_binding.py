@@ -1,3 +1,4 @@
+import os
 import shutil
 from unittest.mock import patch
 from uuid import uuid4
@@ -119,6 +120,40 @@ class BindingTests(Workspace):
         with self.assertRaises(UamlError):
             registry.register(self.registry, self.vault, expected_id=str(uuid4()), select=True)
         self.assertEqual(before, self.registry.read_bytes())
+
+    def test_resolve_and_trust_reject_hardlinked_reverse_index_without_reading_it(self):
+        self.bind()
+        index = next((self.vault / "UAML/Projects").glob("*/PROJECT.md"))
+        alias = self.vault / "unrelated.md"
+        os.link(index, alias)
+        before = alias.read_bytes()
+        registry_before = self.registry.read_bytes()
+        read = binding.read_bytes
+
+        def guarded_read(path, *args):
+            self.assertNotEqual(path, index, "linked project index opened")
+            return read(path, *args)
+
+        with patch("uaml.binding.read_bytes", side_effect=guarded_read):
+            self.assertEqual(resolve(self.git, self.registry)["status"], "UNSAFE_PATH")
+            with self.assertRaises(UamlError) as error:
+                trust(self.git, self.registry)
+        self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        self.assertEqual(alias.read_bytes(), before)
+        self.assertEqual(self.registry.read_bytes(), registry_before)
+
+    def test_initialization_does_not_write_through_redirected_projects_directory(self):
+        personal = self.vault / "Personal"
+        personal.mkdir()
+        area = self.vault / "UAML"
+        area.mkdir(exist_ok=True)
+        self.link_directory(area / "Projects", personal)
+
+        with self.assertRaises(UamlError) as error:
+            init_project(self.git, self.registry, self.vault_id, "New project")
+        self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        self.assertEqual(list(personal.iterdir()), [])
+        self.assertFalse((self.repo / ".uaml/project.yaml").exists())
 
     def test_reverse_link_mismatch_and_missing(self):
         self.bind()

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from unittest.mock import patch
@@ -6,7 +7,7 @@ from uuid import uuid4
 
 from uaml.binding import trust
 from uaml.formats import frontmatter, markdown
-from uaml.knowledge import add
+from uaml.knowledge import add, scan
 from uaml.project_memory import checkpoint
 from uaml.validation import validate
 
@@ -87,6 +88,22 @@ class ValidationTests(Workspace):
 
 
 class KnowledgeValidationTests(KnowledgeWorkspace):
+    def test_project_index_recheck_rejects_a_link_added_during_scan(self):
+        index = next((self.vault / "UAML/Projects").glob("*/PROJECT.md"))
+        alias = self.vault / "unrelated.md"
+
+        def add_link(root):
+            report = scan(root)
+            os.link(index, alias)
+            return report
+
+        with (patch("uaml.validation.knowledge.scan", side_effect=add_link),
+              patch("uaml.validation.read_bytes", side_effect=AssertionError("linked index opened"))):
+            result = validate(self.git, self.registry, True)
+        self.assertEqual(result["checks"][-1]["status"], "UNVERIFIED")
+        self.assertIn("UNSAFE_PATH", {d["code"] for d in result["diagnostics"]})
+        self.assertTrue(index.samefile(alias))
+
     def test_missing_knowledge_and_project_index_references(self):
         header, body = self.note()
         header["related_ids"] = [str(uuid4())]

@@ -2,11 +2,11 @@
 import re
 from pathlib import Path
 
-from . import knowledge
+from . import knowledge, registry
 from .binding import load_project
 from .errors import UamlError
-from .formats import frontmatter, read_bytes
-from .paths import inside
+from .formats import digest, frontmatter, project_link, read_bytes
+from .paths import unlinked_file
 from .recovery import recover
 
 SECTIONS = {
@@ -114,7 +114,11 @@ def validate(git, registry_path, include_knowledge=False):
                    all(source["checkpoint_verified"] for source in recovery["sources"]) else "UNVERIFIED"})
     if include_knowledge:
         try:
-            _, knowledge_vault, root = knowledge.authorize(git, registry_path)
+            authorized, knowledge_vault, root = knowledge.authorize(git, registry_path)
+            binding = recovery["binding"]
+            if binding.get("project_link") and (Path(binding["vault_path"]) != knowledge_vault
+                    or binding["project"] != authorized["project"] or binding["binding"] != authorized["binding"]):
+                raise UamlError("WRITE_CONFLICT", "Project or Vault changed during validation; run validation again.")
             stamp = knowledge.read_stamp(knowledge_vault)
             notes, issues, complete = knowledge.scan(root)
             knowledge.check_read_stamp(knowledge_vault, stamp)
@@ -125,9 +129,12 @@ def validate(git, registry_path, include_knowledge=False):
                 diagnostics.extend(link_issues)
                 if recovery["binding"].get("project_link"):
                     # Use the exact resolver-provided path, never infer another Vault root.
-                    vault_path = Path(recovery["binding"]["vault_path"])
-                    relative_link = Path(recovery["binding"]["project_link"]).relative_to(vault_path).as_posix()
-                    link_header, _ = frontmatter(read_bytes(inside(vault_path, relative_link)))
+                    _, vault_raw = registry.read_vault_snapshot(knowledge_vault)
+                    if digest(vault_raw) != binding["vault_fingerprint"]:
+                        raise UamlError("WRITE_CONFLICT", "Vault layout changed during validation; run validation again.")
+                    relative_link = Path(binding["project_link"]).relative_to(knowledge_vault).as_posix()
+                    link_header, _ = frontmatter(read_bytes(unlinked_file(knowledge_vault, relative_link)))
+                    project_link(link_header, authorized)
                     existing_ids = {note["metadata"]["id"] for note in notes}
                     if any(item not in existing_ids for item in link_header["knowledge_ids"]):
                         diagnostics.append({"code": "PROJECT_KNOWLEDGE_LINK_MISSING", "message": "Project index references missing knowledge."})
