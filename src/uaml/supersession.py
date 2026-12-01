@@ -4,6 +4,7 @@ import difflib
 from datetime import datetime
 from uuid import uuid4
 
+from . import registry
 from .errors import UamlError
 from .dedup import catalog_hash
 from .formats import check_document_size, digest, fields, identifier, json_bytes, markdown, now, parse_json, read_bytes, safe_metadata, string, timestamp
@@ -155,7 +156,9 @@ def apply(git, registry_path, transaction_id, expected_plan):
     if not expected_plan:
         raise UamlError("PLAN_REQUIRED", "Inspect the prepared supersession and pass its --expect-plan hash.")
     _, vault_path, _ = authorize(git, registry_path, True, allow_pending=True)
-    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(unlinked_file(vault_path, ".uaml/write.lock")):
+    with (lock(unlinked_file(git.root, ".uaml/write.lock")),
+          lock(unlinked_file(vault_path, ".uaml/write.lock")),
+          registry.modification_lock(registry_path)):
         report, value, after, current, current_vault, root, marker = inspect(git, registry_path, transaction_id, True)
         if current_vault != vault_path or expected_plan != report["plan_hash"]:
             raise UamlError("WRITE_CONFLICT", "Supersession plan or selected Vault changed after review.")

@@ -93,11 +93,14 @@ def load(path: Path, allow_missing=False):
         raise
 
 
+def modification_lock(path: Path):
+    ensure_home(path)
+    return lock(unlinked_file(path.parent, path.name + ".lock"))
+
+
 def update(path: Path, change):
     """Apply a change under the Registry lock. False leaves it untouched."""
-    require_private_registry(path)
-    ensure_home(path)
-    with lock(unlinked_file(path.parent, path.name + ".lock")):
+    with modification_lock(path):
         try:
             old = read_bytes(unlinked_file(path.parent, path.name), "REGISTRY_MISSING")
             value = validate(parse_json(old))

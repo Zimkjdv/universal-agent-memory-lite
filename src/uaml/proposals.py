@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from . import registry
 from .dedup import candidates, catalog_hash
 from .errors import UamlError
 from .formats import digest, fields, identifier, json_bytes, parse_json, read_bytes
@@ -104,7 +105,9 @@ def apply(git, registry_path: Path, proposal_id: str, expected_plan: str, allow_
     header, body = validate(after)
     if header["id"] != value["knowledge_id"]:
         raise UamlError("SCHEMA_INVALID", "Payload and proposal IDs differ.")
-    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(unlinked_file(vault_path, ".uaml/write.lock")):
+    with (lock(unlinked_file(git.root, ".uaml/write.lock")),
+          lock(unlinked_file(vault_path, ".uaml/write.lock")),
+          registry.modification_lock(registry_path)):
         manifest, current_vault, current_root = authorize(git, registry_path, True)
         if current_vault != vault_path or current_root != root or context(git, manifest, vault_path, root) != value["context"]:
             raise UamlError("WRITE_CONFLICT", "Checkout, Vault or binding changed after review.")

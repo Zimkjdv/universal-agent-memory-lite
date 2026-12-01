@@ -1,9 +1,11 @@
 import json
+import shutil
 import subprocess
 import sys
 from uuid import uuid4
 from unittest.mock import patch
 
+from uaml import registry
 from uaml.binding import trust
 from uaml.dedup import jaccard, tokens
 from uaml.errors import UamlError
@@ -57,6 +59,27 @@ class DedupTests(KnowledgeWorkspace):
         publisher.assert_called_once()
         self.assertEqual(self.registry.read_bytes(), registry_before)
         self.assertEqual(trust(self.git, self.registry, "read")["knowledge_access"], "read")
+
+    def test_import_holds_registry_selection_stable_during_publication(self):
+        candidate = self.base / "other Vault"
+        shutil.copytree(self.vault, candidate)
+        header, body = self.note()
+        source = self.source(header, body)
+        before = self.registry.read_bytes()
+
+        def compete_with_selection(*args, **kwargs):
+            with self.assertRaises(UamlError) as error:
+                registry.register(self.registry, candidate, select=True)
+            self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+            return write(*args, **kwargs)
+
+        with patch("uaml.knowledge.write", side_effect=compete_with_selection) as publisher:
+            self.assertEqual(add(self.git, self.registry, source)["status"], "KNOWLEDGE_ADDED")
+        publisher.assert_called_once()
+        self.assertEqual(self.registry.read_bytes(), before)
+        self.assertFalse((candidate / "UAML/Knowledge" / source.name).exists())
+        registry.register(self.registry, candidate, select=True)
+        self.assertEqual(registry.selected(registry.load(self.registry), self.vault_id), candidate)
 
     def test_exact_content_new_id_returns_existing_authority(self):
         header, body = self.note()

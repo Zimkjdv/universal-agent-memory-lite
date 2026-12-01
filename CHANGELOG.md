@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：Knowledge 發布與 Vault 選擇序列化
+
+- 新增、提案套用與替代發布在 Repo、Vault 鎖之外持有 Registry 修改鎖，避免其他合作程序在發布期間改變同一 Registry 的 Vault 選擇。
+
 ### Fixed — 2026-12-01：明確撤銷 checkout 授權
 
 - 新增 project untrust，撤銷目前 checkout 在指定 Registry 的 Vault 與 Knowledge 授權。重複執行為唯讀結果，Repo 記憶與其他 checkout 的授權保留。

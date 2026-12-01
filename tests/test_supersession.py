@@ -73,6 +73,15 @@ class SupersessionTests(KnowledgeWorkspace):
         self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
         self.assertFalse((self.vault / ".uaml/knowledge-transaction.json").exists())
 
+    def test_registry_writer_blocks_supersession_before_marker_or_note_changes(self):
+        plan = self.prepare()
+        before = {p: p.read_bytes() for p in self.root.glob("*.md")}
+        with registry.modification_lock(self.registry):
+            self.assert_code("WRITE_CONFLICT", lambda: self.apply(plan))
+        self.assertEqual(before, {p: p.read_bytes() for p in self.root.glob("*.md")})
+        self.assertFalse((self.vault / ".uaml/knowledge-transaction.json").exists())
+        self.assertEqual(self.apply(plan)["status"], "SUPERSESSION_APPLIED")
+
     def test_linked_receipt_is_rejected_before_publishing_notes_or_marker(self):
         plan = self.prepare()
         receipt = self.vault / ".uaml/knowledge-revision.json"
