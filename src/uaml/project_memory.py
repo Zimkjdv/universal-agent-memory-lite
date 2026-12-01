@@ -163,7 +163,9 @@ def init_project(git: Git, registry_path: Path, vault_id: str, name: str):
         return manifest_path, project_link_path
 
     check_targets()
-    with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(unlinked_file(path, ".uaml/write.lock")):
+    with (lock(unlinked_file(git.root, ".uaml/write.lock")),
+          lock(unlinked_file(path, ".uaml/write.lock")),
+          registry.modification_lock(registry_path)):
         current_path = registry.selected(registry.load(registry_path), vault_id)
         if current_path != path or registry.read_vault_snapshot(path)[1] != vault_raw:
             raise UamlError("WRITE_CONFLICT", "Vault selection or identity changed before initialization.")

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：初始化鎖定 Registry 選擇
+
+- project init 在 Repo 與 Vault 鎖內持有同一 Registry 的修改鎖，避免綁定與首份 checkpoint 寫入途中切換 Vault。
+
 ### Fixed — 2026-12-01：覆寫驗證讀取檔案身份
 
 - 覆寫及發布驗證在讀取前後核對檔案描述元與路徑身份、大小及時間戳；替換或變動時停止。

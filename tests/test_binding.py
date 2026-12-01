@@ -11,7 +11,7 @@ from uaml.formats import frontmatter, markdown, parse_yaml, yaml_bytes
 from uaml.git_state import Git
 from uaml.project_memory import init_project
 from uaml.recovery import recover
-from uaml.storage import lock
+from uaml.storage import lock, write
 
 from .support import Workspace
 
@@ -276,6 +276,29 @@ class BindingTests(Workspace):
         self.assertEqual(identity.read_bytes(), modified)
         self.assertFalse((self.repo / ".uaml/project.yaml").exists())
         self.assertFalse((self.registry.parent / "transactions").exists())
+
+    def test_init_holds_registry_selection_through_first_checkpoint(self):
+        candidate = self.base / "other copy"
+        shutil.copytree(self.vault, candidate)
+        before = self.registry.read_bytes()
+        checked_destinations = []
+
+        def compete_with_init(path, *args, **kwargs):
+            if path.name in ("project.yaml", "checkpoint.json"):
+                with self.assertRaises(UamlError) as error:
+                    registry.register(self.registry, candidate, select=True)
+                self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+                checked_destinations.append(path.name)
+            return write(path, *args, **kwargs)
+
+        with patch("uaml.project_memory.write", side_effect=compete_with_init):
+            result = init_project(self.git, self.registry, self.vault_id, "Selection test")
+        self.assertEqual(result["status"], "PROJECT_INITIALIZED")
+        self.assertEqual(checked_destinations, ["project.yaml", "checkpoint.json"])
+        self.assertEqual(self.registry.read_bytes(), before)
+        self.assertEqual(list(candidate.glob("UAML/Projects/*/PROJECT.md")), [])
+        trust(self.git, self.registry)
+        self.assertEqual(recover(self.git, self.registry)["status"], "RECOVERED")
 
     def test_init_never_overwrites_user_memory_or_agent_rules(self):
         for relative in ("AGENTS.md", "CLAUDE.md", "docs/memory/HANDOFF.md"):
