@@ -47,6 +47,53 @@ class DistributionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Wheel module differs"):
                 audit_wheel(path)
 
+    def test_wheel_inventory_and_record_require_matching_release_and_tags(self):
+        expected = "fixture_package-1.2.0"
+        filename = expected + "-py3-none-any.whl"
+        prefix = expected + ".dist-info/"
+        wheel = b"Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
+        metadata = b"Name: fixture-package\nVersion: 1.2.0\nRequires-Python: >=3.11\nLicense-Expression: MIT\n"
+        cases = (
+            (filename, prefix, wheel, metadata, None),
+            (expected + "-cp311-none-any.whl", prefix, wheel, metadata, "filename"),
+            (filename, "other-1.2.0.dist-info/", wheel, metadata, "metadata directory"),
+            (filename, prefix, wheel.replace(b"true", b"false"), metadata, "WHEEL metadata"),
+            (filename, prefix, wheel + b"Tag: cp311-none-any\n", metadata, "WHEEL metadata"),
+            (filename, prefix, wheel.replace(b"1.0", b"2.0"), metadata, "WHEEL metadata"),
+            (filename, prefix, wheel, metadata + b"Name: other\n", "project configuration"),
+        )
+        with tempfile.TemporaryDirectory(prefix="uaml-wheel-metadata-") as folder:
+            root = Path(folder)
+            (root / "pyproject.toml").write_text(
+                '[project]\nname = "fixture-package"\nversion = "1.2.0"\nrequires-python = ">=3.11"\ndependencies = []\n',
+                encoding="utf-8",
+            )
+            (root / "LICENSE").write_bytes(b"fixture license")
+            (root / "src/uaml").mkdir(parents=True)
+            (root / "src/uaml/__init__.py").write_bytes(b"# fixture")
+            for name, info, wheel_payload, metadata_payload, diagnostic in cases:
+                with self.subTest(name=name, info=info, diagnostic=diagnostic):
+                    package = root / name
+                    contents = {"uaml/__init__.py": b"# fixture", info + "METADATA": metadata_payload,
+                                info + "WHEEL": wheel_payload, info + "licenses/LICENSE": b"fixture license",
+                                info + "entry_points.txt": b"[console_scripts]\nuaml = uaml.cli:main\n",
+                                info + "top_level.txt": b"uaml\n"}
+                    record_text = StringIO(newline="")
+                    record = csv.writer(record_text)
+                    for member, data in contents.items():
+                        checksum = urlsafe_b64encode(sha256(data).digest()).decode().rstrip("=")
+                        record.writerow((member, "sha256=" + checksum, len(data)))
+                    record.writerow((info + "RECORD", "", ""))
+                    with zipfile.ZipFile(package, "w") as archive:
+                        for member, data in contents.items():
+                            archive.writestr(member, data)
+                        archive.writestr(info + "RECORD", record_text.getvalue())
+                    if diagnostic is None:
+                        self.assertEqual(audit_wheel(package, root), "1.2.0")
+                    else:
+                        with self.assertRaisesRegex(ValueError, diagnostic):
+                            audit_wheel(package, root)
+
     def test_record_checks_cover_hash_size_inventory_and_self_entry(self):
         module = "uaml/cli.py"
         record = "example-1.0.dist-info/RECORD"

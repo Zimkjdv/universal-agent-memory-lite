@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：確認 wheel 發布身份與標記
+
+- 離線安裝前確認 wheel 檔名與 metadata 目錄屬於同一個專案版本，且 WHEEL 宣告預期的 py3-none-any 及純 Python 安裝方式。
+
 ### Fixed — 2026-12-01：原生 Agent 入口註解檢查
 
 - 原生入口預覽拒絕順序錯亂或互相重疊的註解分隔符，並將 fenced code 內的示範字元與正文分開處理。

@@ -97,10 +97,19 @@ def audit_wheel(path, root=ROOT):
         prefix = metadata_paths[0].removesuffix("METADATA")
         if set(names) - set(expected) != {prefix + name for name in WHEEL_METADATA}:
             raise ValueError("Unexpected or missing wheel metadata file.")
+        name = re.sub(r"[-_.]+", "_", project["name"]).lower()
+        release = f"{name}-{project['version']}"
+        if path.name != f"{release}-py3-none-any.whl" or prefix != f"{release}.dist-info/":
+            raise ValueError("Wheel filename or metadata directory differs from the expected project build.")
         audit_wheel_record(archive, prefix + "RECORD")
+        wheel = email.message_from_bytes(archive.read(prefix + "WHEEL"))
+        wheel_fields = {"Wheel-Version": "1.0", "Root-Is-Purelib": "true", "Tag": "py3-none-any"}
+        if any(wheel.get_all(key) != [value] for key, value in wheel_fields.items()) or wheel.get_all("Build"):
+            raise ValueError("WHEEL metadata differs from the expected pure Python build.")
         metadata = email.message_from_bytes(archive.read(metadata_paths[0]))
-        if (metadata["Name"] != project["name"] or metadata["Version"] != project["version"] or
-                metadata["Requires-Python"] != project["requires-python"] or metadata["License-Expression"] != "MIT"):
+        project_fields = {"Name": project["name"], "Version": project["version"],
+                          "Requires-Python": project["requires-python"], "License-Expression": "MIT"}
+        if any(metadata.get_all(key) != [value] for key, value in project_fields.items()):
             raise ValueError("Wheel name/version/Python/license metadata differs from project configuration.")
         runtime = [req for req in metadata.get_all("Requires-Dist", []) if "extra ==" not in req]
         if {requirement(req) for req in runtime} != {requirement(req) for req in project["dependencies"]}:
