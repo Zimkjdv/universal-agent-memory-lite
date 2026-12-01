@@ -145,8 +145,13 @@ def audit_sdist(path, root=ROOT):
                     raise ValueError("Source archive file differs from the checkout: " + name)
 
 
-def run(command, cwd, env):
-    result = subprocess.run([str(arg) for arg in command], cwd=cwd, env=env, capture_output=True, timeout=600)
+def run(command, cwd, env, *, timeout=600):
+    try:
+        result = subprocess.run([str(arg) for arg in command], cwd=cwd, env=env, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        # Preserve the most recent test progress without dumping the whole run.
+        sys.stderr.write((exc.stderr or b"")[-8192:].decode("utf-8", errors="replace"))
+        raise
     if result.returncode:
         sys.stderr.write(result.stdout.decode("utf-8", errors="replace"))
         sys.stderr.write(result.stderr.decode("utf-8", errors="replace"))
@@ -208,12 +213,14 @@ def verify(dist, wheelhouse):
             raise ValueError("Installed console version differs from wheel metadata.")
         run([binary, "-I", "-m", "uaml", "--help"], workspace, environment)
         demo = run([binary, "-I", ROOT / "examples/demo.py"], workspace, environment)
-        suite = run([binary, "-I", "-m", "unittest", "discover", "-s", ROOT / "tests", "-t", ROOT], workspace, environment)
+        # The full Windows suite can exceed the per-command budget on shared runners.
+        suite = run([binary, "-I", "-m", "unittest", "discover", "-v", "-s", ROOT / "tests", "-t", ROOT],
+                    workspace, environment, timeout=900)
         for artifact, expected in ((wheel, wheel_hash), (sdist, sdist_hash)):
             if hashlib.sha256(read_artifact(artifact)).hexdigest() != expected:
                 raise ValueError("Captured distribution file changed during validation.")
         print(demo.stdout.decode("utf-8", errors="replace").strip())
-        print(suite.stderr.decode("utf-8", errors="replace").strip())
+        print("\n".join(suite.stderr.decode("utf-8", errors="replace").splitlines()[-5:]).strip())
     result = {"status": "DISTRIBUTION_VERIFIED", "version": version, "origin": "isolated-wheel",
               "wheel_sha256": wheel_hash, "sdist_sha256": sdist_hash,
               "installation_network": "disabled", "published": False}

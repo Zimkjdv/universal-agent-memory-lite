@@ -123,12 +123,15 @@ class DistributionTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), original_source)
                 source.write_bytes(b"replacement source")
 
-            installed = []
+            installed, suites = [], []
 
-            def run_fixture(command, cwd, env):
+            def run_fixture(command, cwd, env, **options):
                 if "install" in command:
                     self.assertEqual(command[-1].read_bytes(), original_wheel)
                     installed.append(command[-1])
+                if "unittest" in command:
+                    self.assertIn("-v", command)
+                    suites.append(options["timeout"])
                 output = b"0.1.0.dev0\n" if "--version" in command else b""
                 return subprocess.CompletedProcess(command, 0, output, b"")
 
@@ -138,6 +141,7 @@ class DistributionTests(unittest.TestCase):
                   patch("scripts.verify_distribution.run", side_effect=run_fixture),
                   redirect_stdout(StringIO())):
                 result = verify(dist, dist)
+            self.assertEqual(suites, [900])
             self.assertEqual(len(installed), 1)
             self.assertFalse(installed[0].exists())
             self.assertEqual(result["wheel_sha256"], sha256(original_wheel).hexdigest())
