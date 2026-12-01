@@ -130,6 +130,10 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T06 Vault 搬遷（2026-12-01）
+
+在 Windows 10 先保存時的 Registry、Manifest、Vault 檔案及兩份恢復來源作為比對基準。將 Vault 移至新目錄後，原位置回報 `VAULT_MISSING`。以 CLI `vault relocate` 指定既有 Vault ID 及新路徑，Registry 選定新路徑並保留原 checkout grant。之後 `recover` 回報 `RECOVERED`，Project／Vault／Memory ID、Manifest、Vault 檔案與來源證據一致。另有錯誤 Vault ID 拒絕改寫 Registry 的案例，兩項測試通過。
+
 ### T05 自動 Binding（2026-12-01）
 
 在 Windows 10 的已授權合成 Repository，分別從 `src/模組` 與 `docs/examples` 直接執行 `uaml --registry … --json resolve`。兩次均從標準輸入 EOF 以退出碼 0 完成，回傳與根目錄相同的 Project、Vault／Memory ID、Vault 路徑及存取狀態。命令只收到 Registry 路徑，所選 Vault 路徑來自 Registry。接著恢復兩份已通過 checkpoint 核對的來源，驗證前後所有合成檔案 bytes 一致。另有未授權 checkout 的拒讀案例，兩項相關測試通過。

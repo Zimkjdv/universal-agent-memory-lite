@@ -133,13 +133,29 @@ class BindingTests(Workspace):
         self.assertFalse(original.exists())
 
     def test_relocation_preserves_portable_manifest(self):
-        self.bind()
+        initialized = self.bind()
         old_manifest = (self.repo / ".uaml/project.yaml").read_bytes()
+        vault_files = {p.relative_to(self.vault): p.read_bytes() for p in self.vault.rglob("*") if p.is_file()}
+        original_grants = registry.load(self.registry)["checkout_grants"]
+        sources = recover(self.git, self.registry)["sources"]
         moved = self.base / "moved vault"
         self.vault.rename(moved)
-        registry.register(self.registry, moved, select=True, expected_id=self.vault_id)
-        self.assertEqual(resolve(self.git, self.registry)["status"], "RESOLVED")
+        self.assertEqual(resolve(self.git, self.registry)["status"], "VAULT_MISSING")
+        command = [sys.executable, "-m", "uaml", "--repo", str(self.repo), "--registry", str(self.registry), "--json"]
+        relocated = subprocess.run(command + ["vault", "relocate", self.vault_id, str(moved)],
+                                   capture_output=True, check=True, timeout=20)
+        self.assertEqual(json.loads(relocated.stdout)["vault_id"], self.vault_id)
+        registry_after = registry.load(self.registry)
+        self.assertEqual(registry.selected(registry_after, self.vault_id), moved)
+        self.assertEqual(registry_after["checkout_grants"], original_grants)
+        restored = subprocess.run(command + ["recover"], capture_output=True, check=True, timeout=20)
+        result = json.loads(restored.stdout)
+        self.assertEqual(result["status"], "RECOVERED")
+        self.assertEqual(result["binding"]["binding"], initialized["binding"])
+        self.assertEqual(result["binding"]["project"], initialized["project"])
+        self.assertEqual(result["sources"], sources)
         self.assertEqual(old_manifest, (self.repo / ".uaml/project.yaml").read_bytes())
+        self.assertEqual(vault_files, {p.relative_to(moved): p.read_bytes() for p in moved.rglob("*") if p.is_file()})
 
     def test_duplicate_registration_and_multiple_copies(self):
         self.bind()

@@ -8,6 +8,9 @@
 
 ### 2026-12-01
 
+- [x] **T06 Vault 搬遷。**
+  - [x] 真實移動合成 Vault 並用 CLI 重新定位後，保存快照、可攜 IDs、checkout grant 與 Vault bytes 一致。兩項相關測試通過。
+
 - [x] **T05 自動 Binding。**
   - [x] 不同深度子目錄均自動解析同一組 IDs，無需輸入 Vault 路徑，唯讀前後檔案一致。兩項相關測試通過。
 
