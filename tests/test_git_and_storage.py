@@ -157,6 +157,32 @@ class StorageTests(Workspace):
         with self.assertRaises(UamlError):
             write(target, b"create again", None)
 
+    def test_create_rejects_existing_destination_without_opening_it(self):
+        target = self.base / "existing.md"
+        target.write_bytes(b"user data")
+        backups = self.base / "unused backups"
+        with patch("uaml.storage.read_bytes", side_effect=AssertionError("existing target opened")):
+            with self.assertRaises(UamlError) as caught:
+                write(target, b"ignored", None, backups)
+        self.assertEqual(caught.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(target.read_bytes(), b"user data")
+        self.assertFalse(backups.exists())
+
+    def test_create_race_preserves_file_that_appeared_during_publication(self):
+        target = self.base / "racing.md"
+        create_link = os.link
+
+        def competing_write(temporary, destination):
+            destination.write_bytes(b"competing work")
+            create_link(temporary, destination)
+
+        with patch("uaml.storage.os.link", side_effect=competing_write):
+            with self.assertRaises(UamlError) as caught:
+                write(target, b"new document", None)
+        self.assertEqual(caught.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(target.read_bytes(), b"competing work")
+        self.assertEqual(list(self.base.glob(".uaml-*.tmp")), [])
+
     def test_rewrite_has_original_backup(self):
         target = self.base / "note.md"
         backups = self.base / "backups"

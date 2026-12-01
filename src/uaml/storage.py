@@ -66,13 +66,21 @@ def write(path: Path, data: bytes, expected: str | None, backups: Path | None = 
 def _write(path, data, expected, backups, private):
     path.parent.mkdir(parents=True, exist_ok=True)
     old = None
-    try:
-        old = read_bytes(path)
-    except UamlError as exc:
-        if exc.code != "MEMORY_MISSING":
-            raise
-    if (old is None and expected is not None) or (old is not None and digest(old) != expected):
-        raise UamlError("WRITE_CONFLICT", "The target changed or already exists; no overwrite performed.")
+    if expected is None:
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise UamlError("WRITE_CONFLICT", "The create target already exists; no overwrite performed.")
+    else:
+        try:
+            old = read_bytes(path)
+        except UamlError as exc:
+            if exc.code != "MEMORY_MISSING":
+                raise
+        if old is None or digest(old) != expected:
+            raise UamlError("WRITE_CONFLICT", "The target changed; no overwrite performed.")
     if old is not None and backups is not None:
         ensure_private_directory(backups)
         write(backups / f"{uuid4()}.bak", old, None, private=True)
