@@ -13,13 +13,15 @@ from .private_storage import artifact_directory
 from .project_memory import HANDOFF_BODY, STATE_BODY, exclusions, require_no_pending_checkpoint, validate_checkpoint
 from .storage import lock, write
 
+MANIFEST_PATH = ".uaml/project.yaml"
+
 
 def target_vault(registry_path, vault_id):
     path = registry.selected(registry.load(registry_path), vault_id)
-    metadata = registry.read_vault(path)
+    metadata, raw = registry.read_vault_snapshot(path)
     if metadata["vault"]["id"] != vault_id:
         raise UamlError("VAULT_ID_MISMATCH", "Explicit fork target has a different Vault identity.")
-    return path, metadata, digest(read_bytes(inside(path, ".uaml/vault.yaml")))
+    return path, metadata, digest(raw)
 
 
 def prepare(git, registry_path: Path, name: str, vault_id: str):
@@ -47,7 +49,7 @@ def prepare(git, registry_path: Path, name: str, vault_id: str):
     checkpoint = {"schema_version": 1, "project_id": new["project"]["id"], "snapshot_id": snapshot_id,
                   "updated_at": time, "files": {path: digest(data) for path, data in after.items()}}
     after[new["memory"]["checkpoint"]] = json_bytes(checkpoint)
-    after[".uaml/project.yaml"] = yaml_bytes(new)  # Identity switches last.
+    after[MANIFEST_PATH] = yaml_bytes(new)  # Identity switches last.
     fork_id, entries = str(uuid4()), []
     directory = artifact_directory(registry_path, "forks")
     for index, (relative, data) in enumerate(after.items()):
@@ -102,7 +104,7 @@ def inspect(git, registry_path: Path, fork_id: str):
         prepared[entry["path"]], originals[entry["path"]] = after, before
     new = project(parse_yaml(text(list(prepared.values())[-1])))
     old = project(parse_yaml(text(list(originals.values())[-1])))
-    paths = [new["memory"][key] for key in ("project_state", "handoff", "checkpoint")] + [".uaml/project.yaml"]
+    paths = [new["memory"][key] for key in ("project_state", "handoff", "checkpoint")] + [MANIFEST_PATH]
     if list(prepared) != paths or new["project"]["id"] == old["project"]["id"] or new["binding"]["project_memory_id"] == old["binding"]["project_memory_id"]:
         raise UamlError("SCHEMA_INVALID", "Fork must use new identities and only standard UAML targets.")
     if old["project"]["id"] != value["source_project_id"] or new["binding"]["vault_id"] != value["target_vault_id"]:
@@ -150,7 +152,7 @@ def apply(git, registry_path: Path, fork_id: str, expected_plan: str):
     vault_path = preview[4]
     with lock(inside(git.root, ".uaml/write.lock")), lock(inside(vault_path, ".uaml/write.lock")):
         require_no_pending_checkpoint(git)
-        result, value, prepared, current, current_vault, target_link, link_bytes = inspect(git, registry_path, fork_id)
+        result, _, prepared, current, current_vault, target_link, link_bytes = inspect(git, registry_path, fork_id)
         if result["plan_hash"] != expected_plan or current_vault != vault_path:
             raise UamlError("WRITE_CONFLICT", "Fork plan changed before locking.")
         if result["status"] == "FORK_ALREADY_APPLIED":
@@ -165,6 +167,19 @@ def apply(git, registry_path: Path, fork_id: str, expected_plan: str):
         if not target_link.exists():
             write(target_link, link_bytes, None)
         for path, content in prepared.items():
-            if current[path] != digest(content):
+            if path != MANIFEST_PATH and current[path] != digest(content):
                 write(inside(git.root, path), content, current[path], backups)
+
+        reviewed, _, _, rechecked, _, checked_link, _ = inspect(git, registry_path, fork_id)
+        if (reviewed["plan_hash"] != expected_plan
+                or any(rechecked[path] != digest(content) for path, content in prepared.items() if path != MANIFEST_PATH)
+                or read_bytes(checked_link, "FORK_CONFLICT") != link_bytes):
+            raise UamlError("FORK_CONFLICT", "Fork memory or reverse index changed before switching identity. Preserve the work and inspect the original plan.")
+        manifest = prepared[MANIFEST_PATH]
+        if rechecked[MANIFEST_PATH] != digest(manifest):
+            write(inside(git.root, MANIFEST_PATH), manifest, rechecked[MANIFEST_PATH], backups)
+
+        confirmed = inspect(git, registry_path, fork_id)[0]
+        if confirmed["status"] != "FORK_ALREADY_APPLIED" or confirmed["plan_hash"] != expected_plan:
+            raise UamlError("FORK_CONFLICT", "Fork changed during identity publication. Preserve the work and inspect the original plan.")
         return {**result, "status": "FORK_APPLIED"}

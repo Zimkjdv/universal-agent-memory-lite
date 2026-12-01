@@ -55,13 +55,13 @@ class ForkTests(Workspace):
 
     def test_source_vault_is_never_read_and_may_be_offline(self):
         self.vault.rename(self.base / "source-vault-offline")
-        original_read = registry.read_vault
+        original_read = registry.read_vault_snapshot
 
         def read_target_only(path):
             self.assertEqual(path, self.target)
             return original_read(path)
 
-        with patch("uaml.forking.registry.read_vault", side_effect=read_target_only):
+        with patch("uaml.forking.registry.read_vault_snapshot", side_effect=read_target_only):
             plan = self.prepare()
             forking.apply(self.git, self.registry, plan["fork_id"], plan["plan_hash"])
         self.assertFalse(self.vault.exists())
@@ -137,6 +137,60 @@ class ForkTests(Workspace):
         self.assertEqual(validate(self.git, self.registry)["status"], "VALIDATED")
         self.assertEqual(forking.apply(self.git, self.registry, plan["fork_id"], plan["plan_hash"])["status"], "FORK_ALREADY_APPLIED")
         self.assertEqual(resolve(self.git, self.registry)["status"], "RESOLVED")
+
+    def test_edit_of_published_state_prevents_manifest_switch(self):
+        plan = self.prepare()
+        state = self.repo / "docs/memory/PROJECT-STATE.md"
+        manifest_path = self.repo / ".uaml/project.yaml"
+        original_manifest = manifest_path.read_bytes()
+        manual = b"\nManual edit during fork.\n"
+
+        def edit_state(path, *args, **kwargs):
+            write(path, *args, **kwargs)
+            if path.name == "checkpoint.json":
+                state.write_bytes(state.read_bytes() + manual)
+
+        with patch("uaml.forking.write", side_effect=edit_state), self.assertRaises(UamlError) as error:
+            forking.apply(self.git, self.registry, plan["fork_id"], plan["plan_hash"])
+        self.assertEqual(error.exception.code, "FORK_CONFLICT")
+        self.assertEqual(manifest_path.read_bytes(), original_manifest)
+        self.assertTrue(state.read_bytes().endswith(manual))
+
+    def test_changed_reverse_index_prevents_manifest_switch(self):
+        plan = self.prepare()
+        manifest_path = self.repo / ".uaml/project.yaml"
+        original_manifest = manifest_path.read_bytes()
+        index = self.target / "UAML/Projects" / plan["binding"]["project_memory_id"] / "PROJECT.md"
+        edited = b"\nUser update to the reverse index.\n"
+
+        def edit_index(path, *args, **kwargs):
+            write(path, *args, **kwargs)
+            if path.name == "checkpoint.json":
+                index.write_bytes(index.read_bytes() + edited)
+
+        with patch("uaml.forking.write", side_effect=edit_index), self.assertRaises(UamlError) as error:
+            forking.apply(self.git, self.registry, plan["fork_id"], plan["plan_hash"])
+        self.assertEqual(error.exception.code, "FORK_CONFLICT")
+        self.assertEqual(manifest_path.read_bytes(), original_manifest)
+        self.assertTrue(index.read_bytes().endswith(edited))
+
+    def test_last_step_requires_all_post_switch_bytes_and_can_resume(self):
+        plan = self.prepare()
+        handoff = self.repo / "docs/memory/HANDOFF.md"
+        prior = handoff.read_bytes()
+
+        def restore_before_image(path, *args, **kwargs):
+            write(path, *args, **kwargs)
+            if path.name == "project.yaml":
+                handoff.write_bytes(prior)
+
+        with patch("uaml.forking.write", side_effect=restore_before_image), self.assertRaises(UamlError) as error:
+            forking.apply(self.git, self.registry, plan["fork_id"], plan["plan_hash"])
+        self.assertEqual(error.exception.code, "FORK_CONFLICT")
+        self.assertEqual(handoff.read_bytes(), prior)
+        self.assertEqual(forking.apply(self.git, self.registry, plan["fork_id"], plan["plan_hash"])["status"], "FORK_APPLIED")
+        trust(self.git, self.registry)
+        self.assertEqual(validate(self.git, self.registry)["status"], "VALIDATED")
 
     def test_archive_contains_original_managed_memory(self):
         old = (self.repo / "docs/memory/HANDOFF.md").read_bytes()

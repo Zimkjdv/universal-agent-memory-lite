@@ -273,6 +273,6 @@ PERMISSIONS_RESTRICTED exit 0 只表示本次範圍內未發現額外授權；PE
 
 預覽不修改 Repo／Vault，只在 Registry 同層 forks/ 保存原四檔與新 payload。apply 明確替換 PROJECT-STATE.md、HANDOFF.md、checkpoint.json 與 .uaml/project.yaml，原內容保留本機封存及備份；新狀態是空白模板，不把舊進度當新事實。Git 程式碼、staged／unstaged 成果與 Agent 規範不變，來源 Repo／Vault 反向索引不修改。目標 Vault 必須明確提供，甚至來源 Vault 離線也能為另一個目標建立獨立身份。
 
-apply 先檢查全部身份／payload／目前 hash，在 Repo＋Vault 合作鎖內撤銷本 checkout 舊 grant，建立空白新反向索引，再替換記憶，Manifest 最後切換。中斷後可用同一 proposal 再預覽／套用；只接受精確 before 或 after，人工修改後拒絕覆蓋。完成後重複 apply 是 no-op，不撤銷後來核准的新 grant。
+apply 先檢查全部身份／payload／目前 hash，在 Repo＋Vault 合作鎖內撤銷本 checkout 舊 grant，建立空白新反向索引，再替換記憶，Manifest 最後切換。 切換前確認三個已發布記憶檔、目標 Vault 身份檔及反向索引仍符合計畫，切換後再次確認整組資料。若其他程序在最後步驟改動資料，回報 FORK_CONFLICT，請保留人工編輯及原計畫並重新檢查。中斷後可用同一 proposal 再預覽／套用；只接受精確 before 或 after，人工修改後拒絕覆蓋。完成後重複 apply 是 no-op，不撤銷後來核准的新 grant。
 
 Fork 不會設定新 Remote、不會自動取得 Knowledge 權限或複製私人知識；若為同專案協作用 Fork，應保留身份並另行明確 trust，而非執行獨立流程。跨檔／跨位置操作不宣稱分散式原子交易；遺留活鎖不得自動搶走。
