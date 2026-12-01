@@ -128,6 +128,31 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 | T15 Efficiency & Low Interference | 大型合成知識集與普通程式碼任務 | 普通對話、一次恢復、一次搜尋 | 普通對話零掃描／重寫，讀取有界、截斷明示，記錄 I/O／耗時／載入量 |
 | T16 Rename & Fork | 改名、Remote 變更、保留原 Manifest 的 Fork | 分別解析、確認搬遷或新身份 | 搬遷保留 ID；未核准 Fork 零私人內容讀取；獨立 Fork 新 ID |
 
+### Windows 與跨機證據盤點（2026-12-01）
+
+16 項中已有 13 項驗收證據。原生 Windows 11 ARM64 同時取得 T03 GitHub Clone 與 M1／M2 的檔案、Git、綁定及授權結果。原生 Windows 10 測試補充本機與真實 Codex CLI 的證據。表中保留受阻及暫緩項目。
+
+| ID | 狀態 | 證據 |
+| --- | --- | --- |
+| T01 | 部分通過，待補 Windows 11 桌面及原生 shell | [Windows 10 真實 Codex CLI](#t01-真實-codex-cli-新對話2026-11-14) |
+| T02 | 使用者暫緩 | [Claude Code 雙向接管](#t02-暫緩) |
+| T03 | 通過，Windows 11 ARM64 | [GitHub Clone](#t03-github-clone-與-windows-11-恢復2026-12-01) |
+| T04 | 通過，Windows 10 | [本地 Repository 恢復](#t04-本地-repository-恢復2026-12-01) |
+| T05 | 通過，Windows 10，另有 Windows 11 M2 | [自動 Binding](#t05-自動-binding2026-12-01) |
+| T06 | 通過，Windows 10，另有 Windows 11 M2 | [Vault 搬遷](#t06-vault-搬遷2026-12-01) |
+| T07 | 通過，Windows 10 含實際 DACL，另有 Windows 11 M2 的多候選及錯 ID | [Vault 異常](#t07-vault-缺失拒讀與副本衝突2026-12-01) |
+| T08 | 通過，Windows 10 真實 Codex CLI | [跨專案查詢](#t08-另一專案的真實-codex-讀取) |
+| T09 | 通過，Windows 10 | [中英文與並行去重](#t09-中英文與並行去重2026-12-01) |
+| T10 | 通過，Windows 10 | [過時記憶與現況](#t10-過時記憶與現況證據2026-12-01) |
+| T11 | 通過，Windows 10 程序終止範圍 | [中斷 checkpoint 復原](#t11-中斷-checkpoint-的復原2026-12-01) |
+| T12 | 通過，Windows 10 本機工具範圍 | [安全與非侵入](#t12-安全與非侵入2026-12-01) |
+| T13 | 通過，Windows 10 離線環境 | [最小依賴與手動降級](#t13-最小依賴及手動-markdown-降級2026-12-01) |
+| T14 | 通過，Windows 10，另有 Windows 11 M1 | [壞格式與缺檔降級](#t14-壞格式與缺檔降級2026-12-01) |
+| T15 | 通過，Windows 10 真實 Codex CLI 量測 | [對話、恢復與搜尋](#t15-普通對話精簡恢復與搜尋) |
+| T16 | 本機驗證通過，待真實 GitHub Fork | [本機改名與 Remote](#t16-本機改名及-fork-準備2026-12-01) |
+
+Windows 11 另有 [M1 路徑與 Schema 執行紀錄](https://github.com/Zimkjdv/universal-agent-memory-lite/actions/runs/46681906670/job/142765269422) 和 [M2 綁定與撤權執行紀錄](https://github.com/Zimkjdv/universal-agent-memory-lite/actions/runs/46682792353/job/142768478967)。
+
 ## 補充邊界案例
 
 ### T16 本機改名及 Fork 準備（2026-12-01）
@@ -241,6 +266,8 @@ Windows 10 build 19045、Codex CLI 0.163.0、UAML 0.1.0.dev0、Python 3.12.10、
 | `docs/memory/HANDOFF.md` | `1467fd605b42aa0e64bbb664ab8fa8228bb1ac505a2d55e904a71a16bd71b576` |
 
 直接 shell 試跑讀取 fixture 路徑時被 Windows sandbox 拒絕。對話驗收改用執行期間臨時啟用的本機 stdio MCP fixture，呼叫相同 UAML 保存／精簡恢復函式及 Git；第二段工具只提供讀取。T01 對話層在上述條件下通過；原生 shell 路徑此次受阻，桌面及 Windows 11 尚未執行。此 fixture 為此次驗收工具，日常 UAML CLI 安裝流程維持原有依賴。[OpenAI Docs 的非互動模式](https://learn.chatgpt.com/docs/non-interactive-mode)
+
+2026-12-01 在 Windows 10 以 Codex CLI 0.163.0 啟動兩次獨立的唯讀原生 sandbox 探測。PowerShell 相對路徑報找不到檔案，絕對路徑探測實際收到拒絕存取。結果維持 T01 部分通過，Windows 11 桌面及原生 shell 仍待取得。探測使用合成 Handoff 與該次啟動的 sandbox 設定。[Codex Windows 沙箱設定](https://learn.chatgpt.com/docs/config-file/config-reference)
 
 ### T11 實際終止 checkpoint 程序（2026-11-14）
 

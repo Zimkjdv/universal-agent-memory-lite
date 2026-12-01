@@ -8,6 +8,9 @@
 
 ### 2026-12-01
 
+- [x] **M7 Windows 11 與跨機證據盤點。**
+  - [x] Windows 11 的 T03／M1／M2 有獨立執行紀錄。逐一核對 16 項正式驗收，13 項有通過證據，T01、T02、T16 的部分證據、暫緩和環境限制在原待辦追蹤。[正式驗收盤點](docs/ACCEPTANCE-TESTS.md#windows-與跨機證據盤點2026-12-01)
+
 - [x] **T16 子項完成本機改名、Remote 變更與合成 Fork。**
   - [x] 三項測試核對原識別與未授權拒讀，獨立 Fork 取得新識別。真實 GitHub Fork 保留在 ROADMAP。[本機證據](docs/ACCEPTANCE-TESTS.md#t16-本機改名及-fork-準備2026-12-01)
 

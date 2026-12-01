@@ -4,12 +4,10 @@
 
 ## Phase 1–7 與 M0–M8 出口
 
-Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作計畫。Phase 5 目前有可用雛形，Phase 6 要核對正式驗收，Phase 7 要完成文件與發布。下列里程碑保留原出口；審核可引用既有測試及歷史交付，只需補缺口。[實作計畫](docs/IMPLEMENTATION-PLAN.md) · [決策清單](docs/DECISIONS.md)
+M0–M5 已完成規格審核及核心驗收，M7 已核對 Windows 11、跨機及 16 個正式驗收情境。尚缺的情境和發布前置條件列於下方。[實作計畫](docs/IMPLEMENTATION-PLAN.md) · [決策清單](docs/DECISIONS.md)
 
-- [ ] **M6　Codex 與 Claude 適配。**
+- [ ] **M6　Codex 與 Claude 適配（雙向交接暫緩）。**
   - [ ] 驗收：在真實新對話完成雙向交接，確認既有 Agent 規範生效，記錄手動入口、原生入口及必要權限。
-- [ ] **M7　Windows 11 與跨機強化。**
-  - [ ] 驗收：完成下方 T01–T16 正式證據核對，對尚未執行、失敗及平台限定結果保留說明。
 - [ ] **M8　文件、安裝與發布準備。**
   - [ ] 驗收：完成下列發布閘門，能以核准提交重建、離線安裝並驗證確切的發行檔案。
 
@@ -17,7 +15,7 @@ Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作
 
 每一格追蹤首版仍需補齊或核對的證據。已完成的子情境以日期保留在 CHANGELOG；原始前置條件、操作與必備證據以[正式驗收表](docs/ACCEPTANCE-TESTS.md)為準。
 
-- [ ] **T01 新對話恢復**　核對 Windows 11／桌面及原生 shell 的正常接管路徑，留存來源 hash 與前後兩段對話。2026-11-14 的 CLI fixture 對話已歸檔。
+- [ ] **T01 新對話恢復**　待已登入 Codex 的 Windows 11 桌面及原生 shell，重驗正常接管並留存來源 hash 與兩段對話。Windows 10 CLI fixture 已有證據，最新的原生 PowerShell 探測仍受讀取限制。[驗收紀錄](docs/ACCEPTANCE-TESTS.md#t01-真實-codex-cli-新對話2026-11-14)
 - [ ] **T02 雙向交接（暫緩）**　取得 Codex → Claude Code → Codex 三份快照，分別核對 Git、上一步成果與下一步。
 - [ ] **T16 改名與 Fork**　本機改名、Remote 變更、來源 Vault 拒讀及獨立 Fork 的新 ID 已驗證。仍需在可用的另一個 GitHub 帳號或組織 Fork 合成驗收分支，核對 Clone 繼承原 Manifest 後的相同行為。[本機證據](docs/ACCEPTANCE-TESTS.md#t16-本機改名及-fork-準備2026-12-01)
 
