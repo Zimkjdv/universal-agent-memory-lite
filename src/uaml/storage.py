@@ -114,14 +114,22 @@ def _write(path, data, expected, backups, private):
         write(backups / f"{uuid4()}.bak", old, None, private=True)
     descriptor, temp_name = tempfile.mkstemp(prefix=".uaml-", suffix=".tmp", dir=path.parent)
     temporary = Path(temp_name)
+    staged = None
     try:
         with os.fdopen(descriptor, "wb") as stream:
+            staged = os.fstat(stream.fileno())
             if private:
                 verify_private_permissions(temporary)
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        # Check again after preparation; noncooperative writers can still race.
+        data_hash = digest(data)
+        try:
+            _, verified_stage = read_replace_target(temporary, data_hash, staged)
+        except UamlError as exc:
+            if exc.code in ("WRITE_CONFLICT", "UNSAFE_PATH", "DOCUMENT_TOO_LARGE"):
+                raise UamlError("WRITE_CONFLICT", "Prepared file changed; no publication performed.") from exc
+            raise
         if old is None:
             try:
                 os.link(temporary, path)  # atomically publish, fail if target exists
@@ -129,6 +137,11 @@ def _write(path, data, expected, backups, private):
                 raise UamlError("WRITE_CONFLICT", "Target appeared during creation.") from exc
         else:
             read_replace_target(path, expected, original)
+            current_stage = replacement_info(temporary)
+            if (not os.path.samestat(current_stage, verified_stage)
+                    or current_stage.st_size != verified_stage.st_size
+                    or current_stage.st_mtime_ns != verified_stage.st_mtime_ns):
+                raise UamlError("WRITE_CONFLICT", "Prepared file changed; no publication performed.")
             try:
                 os.replace(temporary, path)
             except PermissionError as exc:
@@ -137,7 +150,11 @@ def _write(path, data, expected, backups, private):
                     if sharing_error is not None:
                         raise sharing_error from exc
                 raise
-        if digest(read_bytes(path)) != digest(data):
+        if not os.path.samestat(path.lstat(), staged) or digest(read_bytes(path)) != data_hash:
             raise UamlError("WRITE_CONFLICT", "Target changed after publication; inspect backups.")
     finally:
-        temporary.unlink(missing_ok=True)
+        try:
+            if staged is not None and os.path.samestat(temporary.lstat(), staged):
+                temporary.unlink()
+        except FileNotFoundError:
+            pass

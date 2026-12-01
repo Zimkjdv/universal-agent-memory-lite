@@ -9,7 +9,7 @@ from unittest.mock import patch
 from uaml.errors import UamlError
 from uaml.formats import MAX_DOCUMENT, digest, read_bytes
 from uaml.git_state import Git
-from uaml.storage import lock, write
+from uaml.storage import lock, read_replace_target, write
 
 from .support import Workspace
 
@@ -257,6 +257,42 @@ class StorageTests(Workspace):
         self.assertEqual(error.exception.code, "WRITE_CONFLICT")
         self.assertEqual(target.read_bytes(), retired.read_bytes())
         self.assertFalse(target.samefile(retired))
+        self.assertEqual(list(self.base.glob(".uaml-*.tmp")), [])
+
+    def test_replace_rejects_a_swapped_stage_without_removing_it(self):
+        target = self.base / "target.md"
+        retired = self.base / "retired-stage.md"
+        target.write_bytes(b"original")
+        swapped = []
+
+        def swap_staged_file(path, expected, original=None):
+            if path == target and original is not None:
+                temporary = next(self.base.glob(".uaml-*.tmp"))
+                temporary.rename(retired)
+                temporary.write_bytes(b"intended")
+                swapped.append(temporary)
+            return read_replace_target(path, expected, original)
+
+        with patch("uaml.storage.read_replace_target", side_effect=swap_staged_file):
+            with self.assertRaises(UamlError) as error:
+                write(target, b"intended", digest(b"original"))
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(target.read_bytes(), b"original")
+        self.assertEqual(swapped[0].read_bytes(), retired.read_bytes())
+        self.assertFalse(swapped[0].samefile(retired))
+
+    def test_create_rejects_a_stage_with_unexpected_bytes(self):
+        target = self.base / "target.md"
+
+        def alter_staged_contents(path, expected, original=None):
+            path.write_bytes(b"changed!")
+            return read_replace_target(path, expected, original)
+
+        with patch("uaml.storage.read_replace_target", side_effect=alter_staged_contents):
+            with self.assertRaises(UamlError) as error:
+                write(target, b"intended", None)
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertFalse(target.exists())
         self.assertEqual(list(self.base.glob(".uaml-*.tmp")), [])
 
     def test_rewrite_has_original_backup(self):
