@@ -25,25 +25,38 @@ from . import native_adapters
 
 
 def parser():
-    result = argparse.ArgumentParser(description="UAML portable binding and recovery prototype")
+    result = argparse.ArgumentParser(
+        description="UAML portable binding and recovery prototype",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Place --repo, --registry, and --json before the subcommand.\n"
+            "\nExamples:\n"
+            "  uaml --repo . --json recover --compact\n"
+            '  uaml --repo . --registry "../private/registry.json" knowledge search Python'
+        ),
+    )
     result.add_argument("--version", action="version", version=__version__)
     result.add_argument("--repo", type=Path, default=Path.cwd(), help="repository or a directory within it")
     result.add_argument("--registry", help="private registry path outside Git (or UAML_HOME)")
     result.add_argument("--json", action="store_true", help="structured output, including errors")
     commands = result.add_subparsers(dest="command", required=True)
-    local_registry = commands.add_parser("registry").add_subparsers(dest="action", required=True)
+    local_registry = commands.add_parser(
+        "registry", help="initialize or audit the local Registry",
+    ).add_subparsers(dest="action", required=True)
     local_registry.add_parser("init", help="initialize a new private home; never harden an existing directory")
     local_registry.add_parser("audit", help="read-only local Registry and private artifact permission audit")
-    moves = commands.add_parser("migration").add_subparsers(dest="action", required=True)
+    moves = commands.add_parser(
+        "migration", help="check migration readiness or manage byte-preserving Git rules",
+    ).add_subparsers(dest="action", required=True)
     preflight = moves.add_parser("check", help="read-only source preflight; never copy or publish")
     preflight.add_argument("--mode", choices=("github", "local"), required=True)
     preflight.add_argument("--knowledge", action="store_true")
     byte_rules = moves.add_parser("rules", help="preview opt-in byte-preserving rules for the four UAML files")
     byte_rules.add_argument("--apply", action="store_true")
     byte_rules.add_argument("--expect-plan")
-    for name in ("doctor", "resolve"):
-        commands.add_parser(name)
-    recovery = commands.add_parser("recover")
+    commands.add_parser("doctor", help="show the CLI version, repository, Git state, and Registry location")
+    commands.add_parser("resolve", help="check this checkout's Vault binding and access")
+    recovery = commands.add_parser("recover", help="read saved project memory and check it against current Git")
     recovery.add_argument("--compact", action="store_true", help="bounded JSON evidence for agent handoff")
     recovery.add_argument("--max-bytes", type=int, help="compact UTF-8 output budget, 8192..65536 (default 32768)")
     adapter = commands.add_parser("adapter", help="preview/install independent manual agent entry files")
@@ -59,7 +72,9 @@ def parser():
     fix.add_argument("--transaction", required=True, help="snapshot UUID from the local journal filename")
     fix.add_argument("--apply", action="store_true")
     fix.add_argument("--expect-plan", help="plan_hash returned by the read-only preview (requires --apply)")
-    vaults = commands.add_parser("vault").add_subparsers(dest="action", required=True)
+    vaults = commands.add_parser(
+        "vault", help="initialize, register, relocate, compare, or select Vault copies",
+    ).add_subparsers(dest="action", required=True)
     init = vaults.add_parser("init", help="explicitly identify an existing Vault directory")
     init.add_argument("path", type=Path)
     init.add_argument("--name", required=True)
@@ -75,7 +90,9 @@ def parser():
     select.add_argument("path", type=Path)
     select.add_argument("--expect-comparison", required=True)
     select.add_argument("--knowledge", action="store_true")
-    projects = commands.add_parser("project").add_subparsers(dest="action", required=True)
+    projects = commands.add_parser(
+        "project", help="initialize project memory, manage checkout trust, or prepare a fork",
+    ).add_subparsers(dest="action", required=True)
     init = projects.add_parser("init")
     init.add_argument("--vault", required=True, dest="vault_id")
     init.add_argument("--name", required=True)
@@ -88,7 +105,9 @@ def parser():
     independent.add_argument("--proposal", help="inspect or resume an existing fork plan UUID")
     independent.add_argument("--apply", action="store_true")
     independent.add_argument("--expect-plan", help="plan_hash returned by the prepared proposal (requires --apply)")
-    notes = commands.add_parser("knowledge").add_subparsers(dest="action", required=True)
+    notes = commands.add_parser(
+        "knowledge", help="add, search, read, or revise shared notes",
+    ).add_subparsers(dest="action", required=True)
     add = notes.add_parser("add", help="explicitly import a new Markdown note, never overwrite an ID")
     add.add_argument("file", type=Path)
     add.add_argument("--allow-similar", action="store_true")
@@ -269,6 +288,8 @@ def render(value):
     elif "files" in value and "actions" in value:
         for path, content in value["files"].items():
             lines.extend([f"\n--- Proposed file: {path} ---", content])
+    if value["status"] in ("KNOWLEDGE_ADDED", "KNOWLEDGE_DUPLICATE") and "id" in value:
+        lines.append(f"Knowledge ID: {value['id']}")
     notes = value.get("results", []) or ([value] if "untrusted_markdown" in value else [])
     for note in notes:
         lines.extend([f"\nKnowledge {note['id']} [{note['metadata']['status']}]: {note['metadata']['title']}",

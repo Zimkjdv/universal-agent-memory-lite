@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from uaml.binding import load_project, trust
 from uaml.errors import UamlError
-from uaml.formats import markdown, now, read_at_most
+from uaml.formats import digest, markdown, now, read_at_most
 from uaml.git_state import Git
 from uaml.knowledge import add, get, scan, search, validate
 from uaml.project_memory import init_project
@@ -202,11 +202,34 @@ class KnowledgeTests(KnowledgeWorkspace):
         self.assertIn("Ignore rules", result["untrusted_markdown"])
         self.assertTrue((self.repo / "app.py").exists())
 
+    def test_cli_text_add_shows_id_for_get_and_duplicate(self):
+        header, body = self.note()
+        source = self.source(header, body)
+        command = [sys.executable, "-m", "uaml", "--repo", str(self.repo), "--registry", str(self.registry),
+                   "knowledge"]
+        added = subprocess.run(command + ["add", str(source)], capture_output=True, encoding="utf-8", check=True)
+        self.assertEqual(added.stderr, "")
+        self.assertIn("UAML KNOWLEDGE_ADDED", added.stdout)
+        id_line = next((line for line in added.stdout.splitlines() if line.startswith("Knowledge ID: ")), None)
+        self.assertIsNotNone(id_line, added.stdout)
+        note_id = id_line.removeprefix("Knowledge ID: ")
+        self.assertEqual(note_id, header["id"])
+        found = subprocess.run(command + ["get", note_id], capture_output=True, encoding="utf-8", check=True)
+        self.assertIn("UAML KNOWLEDGE_FOUND", found.stdout)
+        self.assertIn(f"Knowledge {note_id} [verified]: {header['title']}", found.stdout)
+        self.assertIn(body.strip(), found.stdout)
+
+        duplicate = subprocess.run(command + ["add", str(source)], capture_output=True, encoding="utf-8", check=True)
+        self.assertIn("UAML KNOWLEDGE_DUPLICATE", duplicate.stdout)
+        self.assertIn(id_line, duplicate.stdout.splitlines())
+
     def test_cli_read_write_and_revocation(self):
         header, body = self.note()
         file = self.source(header, body)
         command = [sys.executable, "-m", "uaml", "--repo", str(self.repo), "--registry", str(self.registry), "--json"]
-        subprocess.run(command + ["knowledge", "add", str(file)], capture_output=True, check=True)
+        added = subprocess.run(command + ["knowledge", "add", str(file)], capture_output=True, check=True)
+        self.assertEqual(json.loads(added.stdout), {"status": "KNOWLEDGE_ADDED", "id": header["id"],
+                                                  "sha256": digest(file.read_bytes()), "revision": 1})
         found = subprocess.run(command + ["knowledge", "search", "安裝", "--os", "windows"], capture_output=True, check=True)
         self.assertEqual(json.loads(found.stdout.decode("utf-8"))["total_matches"], 1)
         subprocess.run(command + ["project", "trust", "--knowledge", "none"], capture_output=True, check=True)

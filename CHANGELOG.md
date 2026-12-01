@@ -8,6 +8,10 @@
 
 ### 2026-12-01
 
+- [x] **改善頂層 CLI 說明與筆記新增結果。**
+  - `uaml --help` 為 12 個入口附上用途，並以兩條範例示範全域參數位置。文字模式的 `knowledge add` 新增成功或回傳既有筆記時會顯示 `Knowledge ID`。
+  - [x] 複製輸出的 ID 可用 `knowledge get` 查回同一篇筆記。61 項 CLI、Knowledge、去重／提案及發行套件測試通過，涵蓋 help 範例、重複新增、JSON 欄位與退出碼。
+
 - [x] **對齊 `repair` 和 `project fork` 的預覽與套用參數。**
   - 未指定 `--apply` 時，`--expect-plan` 回報 `COMMAND_INVALID`、退出碼 1，包含明確傳入空值的情況。命令說明也標示參數依賴。
   - [x] 兩條 CLI 路徑都核對唯讀預覽、錯誤 hash 拒絕、有效 hash 套用，以及中斷後續做與重複檢查的行為。Repair、Fork 和 checkpoint 程序中斷共 36 項測試通過。

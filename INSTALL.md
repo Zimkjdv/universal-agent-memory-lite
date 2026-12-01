@@ -97,6 +97,8 @@ Knowledge 根目錄及其 Vault 內父目錄必須為一般目錄。即使 junct
 & $pythonPath --repo $repoPath --registry $registryPath knowledge get '<knowledge-id>'
 ```
 
+新增成功或遇到完全重複時，文字輸出會顯示 `Knowledge ID`。複製該值即可執行 `knowledge get`。
+
 add 只建立 revision 1 的新 ID，拒絕覆蓋及沒有目前來源專案的匯入。verified 必須有 OS、架構、元件版本、checked_at 和 method/result 證據；UAML 驗證資料完整性，不假裝替使用者重跑實際技術測試。跨專案查詢顯示來源、狀態、適用環境、驗證與 hash，使用前仍須核對。
 
 預設排除 deprecated/superseded；可用 --status 明確查詢。搜尋文字及 OS、架構、元件名稱的比對會正規化 Unicode 並忽略大小寫，保留原始記憶內容及 hash。版本篩選為字串精確比對，不推斷版本區間相容性。預設最多 5 筆、每筆正文 2 KiB；get 最多正文 12 KiB，截斷明示。每次明確搜尋掃描單層 Knowledge，最多 200 個目錄項與 16 MiB 有效筆記；壞筆記、巢狀／連結或超限回報 DEGRADED，不宣稱完整。沒有背景索引或每訊息掃描。 新增、提案修訂與替代會先檢查寫入後的容量，超限回報 KNOWLEDGE_CAPACITY。目錄項上限也包括非筆記檔案。請先核對實際占用，整理目錄後再預覽，工具會保留原始筆記。
@@ -180,7 +182,7 @@ REPLICA_CONFLICT 表示目前可用副本內容不同；select 需精確 compari
 
 ## 輸出與故障
 
-- 全域參數 `--repo`、`--registry`、`--json` 放在子命令之前。
+- `uaml --help` 列出各命令用途及範例。全域參數 `--repo`、`--registry`、`--json` 放在子命令之前。
 - 完整成功 exit 0；DEGRADED、衝突、損壞、未授權等 exit 1；命令用法錯誤 exit 2。
 - Registry 順序：--registry → UAML_HOME/registry.json → OS 使用者資料目錄。唯讀命令不自動建立它。
 - 若 Git 報 dubious ownership，先確認檔案擁有者；請以 Repository 擁有者帳號執行，或自行審核 Git 信任設定。工具不修改 safe.directory，也刻意不接受環境內 GIT_DIR/GIT_CONFIG_* 覆寫，避免解析錯 Repo。

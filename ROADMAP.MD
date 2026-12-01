@@ -6,9 +6,6 @@
 
 以下是待做工作及驗收條件。首版的使用者介面是命令列和 Markdown 接管文件。[產品需求](docs/PRODUCT-REQUIREMENTS.md)
 
-- [ ] **P2　讓人能從 CLI 說明找到下一個命令。** 實測頂層 `--help` 列出 12 個命令或群組，只有 4 個附用途摘要。`knowledge add` 成功時 JSON 有筆記 ID，文字介面未顯示它，使用者要再查詢才能執行 `knowledge get`。[CLI](src/uaml/cli.py) · [Knowledge 回傳欄位](src/uaml/knowledge.py)
-  - [ ] 驗收：頂層 help 為 12 個現有入口提供用途，並在範例示範全域選項位置。以臨時筆記執行純文字新增，直接複製顯示的 ID 即可查回同篇；同一流程的 JSON 欄位及退出碼維持相容。
-
 - [ ] **P2　讓恢復與驗證共用 Markdown 章節辨識。** `context.split_sections` 與 `validation.sections` 各自辨識二級標題及 code fence。未來若只改其中一處，可能出現驗證接受某個章節、精簡接管卻找不到它的情況。適合共用的是標題與 fence 的辨識；優先順序、截斷與必填章節規則各有不同用途。[精簡恢復](src/uaml/context.py) · [章節驗證](src/uaml/validation.py)
   - [ ] 驗收：以同一組中文標題、空／重複章節、反引號與波浪號 fence、區塊內假標題驗證兩條入口辨識相同的章節邊界。保留 validate 的缺漏診斷與 compact 的優先順序及 UTF-8 輸出上限。
 
