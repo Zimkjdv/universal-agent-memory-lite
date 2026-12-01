@@ -1,10 +1,11 @@
 import os
+import shutil
 from uuid import uuid4
 from unittest.mock import patch
 
-from uaml import binding, replicas
+from uaml import binding, registry, replicas
 from uaml.errors import UamlError
-from uaml.knowledge import add, authorize, get, search
+from uaml.knowledge import add, authorize, get, record, scan, search
 from uaml.formats import markdown, read_at_most, yaml_bytes
 
 from .test_knowledge import KnowledgeWorkspace
@@ -65,6 +66,39 @@ class KnowledgeScopeTests(KnowledgeWorkspace):
         with self.assertRaises(UamlError) as error:
             authorize(self.git, self.registry)
         self.assertEqual(error.exception.code, "CHECKOUT_UNTRUSTED")
+
+    def test_get_discards_content_when_checkout_grant_is_revoked(self):
+        header, body = self.note()
+        add(self.git, self.registry, self.source(header, body))
+
+        def revoke_after_read(path):
+            note = record(path)
+            binding.untrust(self.git, self.registry)
+            return note
+
+        with patch("uaml.knowledge.record", side_effect=revoke_after_read):
+            with self.assertRaises(UamlError) as error:
+                get(self.git, self.registry, header["id"])
+        self.assertEqual(error.exception.code, "CHECKOUT_UNTRUSTED")
+        self.assertNotIn(body, error.exception.message)
+
+    def test_search_discards_results_if_selected_vault_changes(self):
+        header, body = self.note()
+        add(self.git, self.registry, self.source(header, body))
+        replica = self.base / "other Vault"
+        shutil.copytree(self.vault, replica)
+
+        def change_selection(root):
+            results = scan(root)
+            registry.register(self.registry, replica, select=True)
+            return results
+
+        with patch("uaml.knowledge.scan", side_effect=change_selection) as scanned:
+            with self.assertRaises(UamlError) as error:
+                search(self.git, self.registry, "Python")
+        scanned.assert_called_once()
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(registry.selected(registry.load(self.registry), self.vault_id), replica)
 
     def test_explicit_replica_comparison_rejects_a_linked_root(self):
         private = self.vault / "Personal"

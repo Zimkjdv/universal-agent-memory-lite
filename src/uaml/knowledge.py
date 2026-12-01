@@ -120,13 +120,18 @@ def check_read_stamp(vault_path, before):
         raise UamlError("WRITE_CONFLICT", "A knowledge lifecycle transaction completed during this read; retry against the current consistent state.")
 
 
-def authorize(git, registry_path: Path, write_access=False, *, allow_pending=False):
-    result, manifest, _ = resolve_project(git, registry_path)
+def _resolve_knowledge(git, registry_path, write_access=False, *, check_replicas=True):
+    result, manifest, _ = resolve_project(git, registry_path, check_replicas=check_replicas)
     if result["status"] != "RESOLVED":
         raise UamlError(result["status"], "Resolve and approve this checkout before accessing knowledge.")
     access = result["access"]["knowledge_access"]
     if access == "none" or (write_access and access != "write"):
         raise UamlError("KNOWLEDGE_ACCESS_DENIED", "Explicitly run project trust --knowledge read/write for this UAML knowledge area.")
+    return result, manifest
+
+
+def _authorize(git, registry_path, write_access=False, *, allow_pending=False):
+    result, manifest = _resolve_knowledge(git, registry_path, write_access)
     vault_path = Path(result["vault_path"])
     if digest(read_bytes(unlinked_file(vault_path, ".uaml/vault.yaml"))) != result["vault_fingerprint"]:
         raise UamlError("CHECKOUT_UNTRUSTED", "Vault identity metadata changed during authorization.")
@@ -144,7 +149,20 @@ def authorize(git, registry_path: Path, write_access=False, *, allow_pending=Fal
     # catalog, so a partial write cannot be mistaken for an authority decision.
     if pending is None:
         guard(manifest, current_registry, result["vault_fingerprint"], include_knowledge=True)
-    return manifest, vault_path, unlinked_directory(vault_path, result["vault_layout"]["knowledge"])
+    return result, manifest, unlinked_directory(vault_path, result["vault_layout"]["knowledge"])
+
+
+def authorize(git, registry_path: Path, write_access=False, *, allow_pending=False):
+    result, manifest, root = _authorize(git, registry_path, write_access, allow_pending=allow_pending)
+    return manifest, Path(result["vault_path"]), root
+
+
+def _finish_read(git, registry_path, authorized, manifest, stamp):
+    # Recheck the permission and selected layout without rescanning replicas.
+    current, current_manifest = _resolve_knowledge(git, registry_path, check_replicas=False)
+    if current_manifest != manifest or any(current[key] != authorized[key] for key in ("vault_path", "vault_fingerprint")):
+        raise UamlError("WRITE_CONFLICT", "Knowledge binding or Vault selection changed during the read.")
+    check_read_stamp(Path(authorized["vault_path"]), stamp)
 
 
 def require_note_file(path: Path):
@@ -273,10 +291,10 @@ def add(git, registry_path: Path, source: Path, allow_similar=False, expected_ca
 
 def get(git, registry_path: Path, knowledge_id: str):
     identifier(knowledge_id)
-    _, vault_path, root = authorize(git, registry_path)
-    stamp = read_stamp(vault_path)
+    authorized, manifest, root = _authorize(git, registry_path)
+    stamp = read_stamp(Path(authorized["vault_path"]))
     note = record(inside(root, f"{knowledge_id}.md"))
-    check_read_stamp(vault_path, stamp)
+    _finish_read(git, registry_path, authorized, manifest, stamp)
     return {"status": "KNOWLEDGE_FOUND", **view(note, 12 * 1024)}
 
 
@@ -298,10 +316,9 @@ def search(git, registry_path: Path, query: str, filters=None, limit=5):
     terms = re.findall(r"\w+(?:[.+/-]\w+)*", fold_text(query))
     if not terms:
         raise UamlError("QUERY_INVALID", "Query needs searchable Unicode text.")
-    _, vault_path, root = authorize(git, registry_path)
-    stamp = read_stamp(vault_path)
+    authorized, manifest, root = _authorize(git, registry_path)
+    stamp = read_stamp(Path(authorized["vault_path"]))
     records, diagnostics, complete = scan(root)
-    check_read_stamp(vault_path, stamp)
     matches = []
     for note in records:
         header, app = note["metadata"], note["metadata"]["applicability"]
@@ -322,6 +339,7 @@ def search(git, registry_path: Path, query: str, filters=None, limit=5):
             score = sum(3 if term in title else 1 for term in terms)
             matches.append((score, note))
     matches.sort(key=lambda pair: (-pair[0], pair[1]["metadata"]["id"]))
+    _finish_read(git, registry_path, authorized, manifest, stamp)
     return {"status": "KNOWLEDGE_RESULTS" if complete else "DEGRADED", "complete": complete,
             "total_matches": len(matches), "results": [view(note) for _, note in matches[:limit]],
             "diagnostics": diagnostics, "filters": filters,
