@@ -35,6 +35,25 @@ class RecoveryTests(Workspace):
         self.assertEqual(error.exception.code, "GIT_UNVERIFIED")
         self.assertEqual(index.read_bytes(), b"broken fixture index")
 
+    def test_checkpoint_does_not_publish_if_head_moves_during_git_observation(self):
+        self.bind()
+        memory = self.repo / "docs/memory"
+        old = {path: path.read_bytes() for path in memory.iterdir()}
+        run = self.git.run
+
+        def commit_after_status(*args, **kwargs):
+            result = run(*args, **kwargs)
+            if args[0] == "status":
+                self.git_cmd("commit", "--allow-empty", "-m", "concurrent fixture commit")
+            return result
+
+        with patch.object(self.git, "run", side_effect=commit_after_status):
+            with self.assertRaises(UamlError) as error:
+                checkpoint(self.git, self.registry, "manual")
+        self.assertEqual(error.exception.code, "GIT_CHANGED_DURING_OBSERVATION")
+        self.assertEqual(old, {path: path.read_bytes() for path in memory.iterdir()})
+        self.assertFalse((self.repo / ".uaml/checkpoint-pending.json").exists())
+
     def test_edit_save_and_recover_actual_task(self):
         self.bind()
         file = self.repo / "docs/memory/HANDOFF.md"

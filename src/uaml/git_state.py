@@ -190,5 +190,7 @@ class Git:
             "remote_freshness": "unknown",
             "working_tree_fingerprint": fingerprint,
         }
+        if self.references() != references:
+            raise UamlError("GIT_CHANGED_DURING_OBSERVATION", "HEAD, branch or upstream changed during Git observation. Retry on a stable checkout.")
         return {"snapshot": snapshot, "changes": entries, "fingerprint_excluded": list(excluded),
                 "fingerprint_warning": warning, "remote_freshness": "unknown"}

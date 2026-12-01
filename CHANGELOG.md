@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：Git 觀察期間核對參照
+
+- Git 觀察完成後重驗 HEAD、分支及 upstream 名稱。發現變動時停止保存，恢復則保留可核對的記憶並回報降級。
+
 ### Fixed — 2026-12-01：Knowledge 發布與 Vault 選擇序列化
 
 - 新增、提案套用與替代發布在 Repo、Vault 鎖之外持有 Registry 修改鎖，避免其他合作程序在發布期間改變同一 Registry 的 Vault 選擇。

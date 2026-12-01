@@ -77,6 +77,23 @@ class GitTests(Workspace):
         self.assertIsNone(report["snapshot"]["working_tree_fingerprint"])
         self.assertIsNotNone(report["fingerprint_warning"])
 
+    def test_git_observation_rejects_branch_switch_at_the_same_commit(self):
+        run = self.git.run
+        original = self.git_cmd("rev-parse", "HEAD")
+
+        def switch_during_status(*args, **kwargs):
+            result = run(*args, **kwargs)
+            if args[0] == "status":
+                self.git_cmd("switch", "-c", "different-branch")
+            return result
+
+        with patch.object(self.git, "run", side_effect=switch_during_status):
+            with self.assertRaises(UamlError) as error:
+                self.git.observe()
+        self.assertEqual(error.exception.code, "GIT_CHANGED_DURING_OBSERVATION")
+        self.assertEqual(self.git_cmd("rev-parse", "HEAD"), original)
+        self.assertEqual(self.git.observe()["snapshot"]["branch"], "different-branch")
+
     def test_environment_files_are_not_fingerprinted(self):
         (self.repo / ".env").write_text("PRIVATE=value")
         result = self.git.observe()
