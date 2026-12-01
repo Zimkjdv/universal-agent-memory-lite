@@ -51,6 +51,21 @@ class ContextTests(Workspace):
         self.assertEqual(len(result["git"]["changes"]) + result["budget"]["omitted_changes"], 300)
         self.assertLessEqual(len(encode(result).encode()), 8192)
 
+    def test_many_diagnostics_leave_room_for_source_and_git_evidence(self):
+        report = recover(self.git, self.registry)
+        report["diagnostics"].extend(
+            {"code": f"FIXTURE_{i}", "message": '長診斷 "內容" ' * 200} for i in range(40)
+        )
+        result = compact(report, 8192)
+        self.assertLessEqual(len(encode(result).encode("utf-8")), 8192)
+        self.assertTrue(result["diagnostics"])
+        self.assertGreater(result["budget"]["omitted_diagnostics"], 0)
+        self.assertEqual(len(result["diagnostics"]) + result["budget"]["omitted_diagnostics"],
+                         len(report["diagnostics"]))
+        self.assertEqual(result["git"]["snapshot"]["head"], report["git"]["snapshot"]["head"])
+        self.assertEqual([(s["path"], s["sha256"], s["checkpoint_verified"]) for s in result["sources"]],
+                         [(s["path"], s["sha256"], s["checkpoint_verified"]) for s in report["sources"]])
+
     def test_degradation_and_integrity_diagnostics_survive(self):
         file = self.repo / "docs/memory/HANDOFF.md"
         file.write_bytes(file.read_bytes() + b"\nunsaved\n")

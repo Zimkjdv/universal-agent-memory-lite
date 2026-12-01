@@ -78,15 +78,6 @@ def compact(report, max_bytes=DEFAULT_BUDGET):
         if target[key] != value:
             budget["truncated"] = True
 
-    # Include integrity/error evidence before spending space on historical text.
-    for issue in report["diagnostics"]:
-        item = {"code": issue["code"]}
-        result["diagnostics"].append(item)
-        if not fits():
-            result["diagnostics"].pop()
-            break
-        budget["omitted_diagnostics"] -= 1
-        text_field(item, "message", issue["message"], 512)
     for key in ("head", "branch", "working_tree", "working_tree_fingerprint", "upstream"):
         if snapshot.get(key) is None:
             result["git"]["snapshot"][key] = None
@@ -107,24 +98,33 @@ def compact(report, max_bytes=DEFAULT_BUDGET):
         text_field(entry["metadata"], "source_agent", header["source_agent"], 128)
         sections = split_sections(source["untrusted_markdown"])
         # Excess headings cannot crowd out the other source's evidence.
-        budget["omitted_sections"] += max(0, len(sections) - 16)
+        budget["omitted_sections"] += len(sections)
         for title, body in sections[:16]:
             pending.append((entry, title, body))
         if source["truncated"]:
             budget["truncated"] = True
+    # Keep source and Git evidence before allocating space to diagnostics.
+    for issue in report["diagnostics"]:
+        item = {"code": issue["code"], "message": ""}
+        result["diagnostics"].append(item)
+        if not fits():
+            result["diagnostics"].pop()
+            break
+        budget["omitted_diagnostics"] -= 1
+        text_field(item, "message", issue["message"], 512)
     # Interleave sources by priority so both state and handoff retain useful excerpts.
     pending.sort(key=lambda item: PRIORITY.index(item[1]) if item[1] in PRIORITY else len(PRIORITY))
     for index, (entry, title, body) in enumerate(pending):
-        section = {"title": clip(title, 128), "untrusted_markdown": "", "truncated": True}
+        section = {"title": clip(title, 128), "untrusted_markdown": "", "truncated": False}
         entry["sections"].append(section)
         remaining = max_bytes - len(encode(result).encode("utf-8")) - 512
         if remaining < 0:
             entry["sections"].pop()
-            budget["omitted_sections"] += 1
             continue
         allowance = max(0, min(4096, remaining // (len(pending) - index)))
         text_field(section, "untrusted_markdown", body, allowance)
         section["truncated"] = section["untrusted_markdown"] != body or section["title"] != title
+        budget["omitted_sections"] -= 1
         budget["truncated"] |= section["truncated"]
     for change in observed.get("changes", []):
         result["git"]["changes"].append(change)
