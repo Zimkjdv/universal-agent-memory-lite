@@ -2,7 +2,7 @@
 from .binding import load_project
 from .errors import UamlError
 from .formats import digest, json_bytes, read_bytes
-from .paths import inside, unlinked_file
+from .paths import unlinked_file
 from .storage import lock, write
 
 WORKFLOW = """# UAML recovery and handoff
@@ -64,7 +64,7 @@ def preview(git, agent):
     payloads = files_for(agent)
     actions = []
     for relative, payload in payloads.items():
-        path = inside(git.root, relative)
+        path = unlinked_file(git.root, relative)
         try:
             prior = read_bytes(path)
         except UamlError as exc:
@@ -97,5 +97,5 @@ def install(git, agent, expected_plan):
             raise UamlError("WRITE_CONFLICT", "Adapter plan, checkout or target files changed; preview again.")
         for action in report["actions"]:
             if action["action"] == "create":
-                write(inside(git.root, action["path"]), report["files"][action["path"]].encode("utf-8"), None)
+                write(unlinked_file(git.root, action["path"]), report["files"][action["path"]].encode("utf-8"), None)
     return {**report, "status": "ADAPTER_INSTALLED", "next_step": "Use the manual activation prompt. Automatic native loading has not been enabled."}

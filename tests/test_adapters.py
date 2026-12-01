@@ -3,7 +3,7 @@ import subprocess
 import sys
 from unittest.mock import patch
 
-from uaml import adapters
+from uaml import adapters, native_adapters
 from uaml.binding import trust
 from uaml.context import recover_context
 from uaml.errors import UamlError
@@ -41,6 +41,31 @@ class AdapterTests(Workspace):
         after = {p for p in self.base.rglob("*") if p.is_file()}
         self.assertEqual(after - set(before), {self.repo / relative for relative in plan["files"]})
         self.assertEqual(adapters.install(self.git, "all", plan["plan_hash"])["status"], "ADAPTER_ALREADY_INSTALLED")
+
+    def test_manual_install_stops_if_adapter_directory_is_redirected_after_preview(self):
+        plan = adapters.preview(self.git, "codex")
+        unrelated = self.repo / "unrelated"
+        unrelated.mkdir()
+        self.link_directory(self.repo / ".uaml/adapters", unrelated)
+        for operation in (lambda: adapters.preview(self.git, "codex"),
+                          lambda: adapters.install(self.git, "codex", plan["plan_hash"])):
+            with self.assertRaises(UamlError) as error:
+                operation()
+            self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        self.assertEqual(list(unrelated.iterdir()), [])
+
+    def test_native_preview_rejects_redirected_copy_of_valid_manual_dependencies(self):
+        plan = adapters.preview(self.git, "codex")
+        adapters.install(self.git, "codex", plan["plan_hash"])
+        folder = self.repo / ".uaml/adapters"
+        moved = self.repo / ".uaml/redirected-adapters"
+        folder.rename(moved)
+        self.link_directory(folder, moved)
+        with patch("uaml.native_adapters.read_bytes", side_effect=AssertionError("redirected dependency opened")):
+            with self.assertRaises(UamlError) as error:
+                native_adapters.preview(self.git, self.registry, "codex")
+        self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        self.assertFalse((self.repo / "AGENTS.md").exists())
 
     def test_existing_different_file_blocks_all_writes(self):
         path = self.repo / ".uaml/adapters/CODEX.md"

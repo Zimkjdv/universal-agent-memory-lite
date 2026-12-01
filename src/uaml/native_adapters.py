@@ -7,7 +7,7 @@ from .adapters import files_for
 from .binding import load_project
 from .errors import UamlError
 from .formats import digest, json_bytes, read_bytes, safe_metadata, text
-from .paths import inside, require_private_registry, unlinked_file
+from .paths import inside, require_private_registry, unlinked_directory, unlinked_file
 from .private_storage import artifact_directory
 from .storage import lock, write
 
@@ -67,7 +67,7 @@ def _prepare(git, registry_path, agent):
     payloads = files_for(agent)
     dependencies = {}
     for relative, expected in payloads.items():
-        raw = optional(inside(git.root, relative))
+        raw = optional(unlinked_file(git.root, relative))
         if raw is None or text(raw).replace("\r\n", "\n") != expected.decode("utf-8"):
             raise UamlError("ADAPTER_REQUIRED", "Install/review the shared manual adapters first; native references require matching targets.")
         dependencies[relative] = digest(raw)
@@ -106,7 +106,7 @@ def _prepare(git, registry_path, agent):
         additions[relative] = addition
         actions.append({"path": relative, "action": action, "before_hash": digest(before) if before is not None else None,
                         "after_hash": digest(after), "added_bytes": len(addition.encode("utf-8"))})
-    backup_root = inside(registry_path.parent, "adapter-backups")
+    backup_root = unlinked_directory(registry_path.parent, "adapter-backups")
     identity = git.identity()
     plan = {"agent": agent, "git": identity, "manifest_hash": digest(manifest_raw), "actions": actions,
             "dependencies": dependencies, "backup_directory": str(backup_root)}
@@ -164,15 +164,14 @@ def install(git, registry_path, agent, expected_plan):
         artifact_directory(registry_path, "adapter-backups", code="NATIVE_BACKUP_UNSAFE")
         backups = {}
         # Save every original first. A later failure never rolls back user content.
-        with lock(backup_root / "write.lock"):
+        with lock(unlinked_file(backup_root, "write.lock")):
             for action in report["actions"]:
                 if action["action"] == "keep":
                     continue
                 relative = action["path"]
                 before, _ = prepared[relative]
                 if before is not None:
-                    backup = inside(backup_root, f"{identity_hash}-{relative}-{digest(before)}.before")
-                    plain(backup)
+                    backup = unlinked_file(backup_root, f"{identity_hash}-{relative}-{digest(before)}.before")
                     if backup.exists():
                         if read_bytes(backup) != before:
                             raise UamlError("WRITE_CONFLICT", "An existing native backup differs; inspect it before retrying.")
