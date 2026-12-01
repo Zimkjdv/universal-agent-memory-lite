@@ -6,8 +6,6 @@
 
 Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作計畫。Phase 5 目前有可用雛形，Phase 6 要核對正式驗收，Phase 7 要完成文件與發布。下列里程碑保留原出口；審核可引用既有測試及歷史交付，只需補缺口。[實作計畫](docs/IMPLEMENTATION-PLAN.md) · [決策清單](docs/DECISIONS.md)
 
-- [ ] **M0　固定規格、Schema、威脅模型與 fixtures。**
-  - [ ] 驗收：逐項審核 D01–D13，記錄採用、延後或需實測的選擇、批准範圍與受影響的規格。
 - [ ] **M1　安全路徑、Git 觀察與 Schema。**
   - [ ] 驗收：整理中文／長路徑、worktree、無 HEAD、損壞格式與不安全路徑案例，核對目標 Windows 環境的結果與降級診斷。
 - [ ] **M2　Registry、可攜 Binding 與 checkout grant。**
