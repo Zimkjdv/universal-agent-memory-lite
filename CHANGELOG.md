@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：原生 Agent 入口註解檢查
+
+- 原生入口預覽拒絕順序錯亂或互相重疊的註解分隔符，並將 fenced code 內的示範字元與正文分開處理。
+
 ### Fixed — 2026-12-01：Knowledge 回傳前重驗授權
 
 - Knowledge get/search 在輸出內容前重新核對讀取權限、已選 Vault 與版本收據，若讀取中撤銷授權或切換 Vault 即捨棄結果。

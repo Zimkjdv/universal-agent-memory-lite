@@ -130,6 +130,25 @@ class NativeAdapterTests(Workspace):
                 self.preview("codex")
             self.assertEqual(caught.exception.code, "NATIVE_ENTRY_CONFLICT")
 
+    def test_balanced_but_misordered_comment_delimiters_refuse_append(self):
+        target = self.repo / "AGENTS.md"
+        for raw in (b"-->\n<!-- left open\n", b"<!-- outer\n<!-- nested -->\n-->\n"):
+            with self.subTest(raw=raw):
+                target.write_bytes(raw)
+                with self.assertRaises(UamlError) as caught:
+                    self.preview("codex")
+                self.assertEqual(caught.exception.code, "NATIVE_ENTRY_CONFLICT")
+                self.assertEqual(target.read_bytes(), raw)
+        self.assertFalse((self.registry.parent / "adapter-backups").exists())
+
+    def test_append_respects_fences_and_comments_as_separate_blocks(self):
+        target = self.repo / "AGENTS.md"
+        raw = b"<!-- comment with a fence example\n~~~md\n-->\n\n~~~html\n<!-- literal code example\n~~~\n"
+        target.write_bytes(raw)
+        plan = self.preview("codex")
+        self.apply(plan, "codex")
+        self.assertEqual(target.read_bytes(), raw + plan["files"]["AGENTS.md"].encode("utf-8"))
+
     def test_secrets_are_rejected_before_backup_or_output(self):
         raw = "github_pat_" + "A" * 30
         (self.repo / "AGENTS.md").write_text(raw, encoding="utf-8")

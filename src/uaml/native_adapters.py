@@ -47,17 +47,26 @@ def block(agent, newline="\n"):
 
 def check_prose(content):
     fence = None
+    in_comment = False
     for line in content.splitlines():
-        if MARKER in line and fence:
-            raise UamlError("NATIVE_ENTRY_CONFLICT", "A UAML native marker is inside a code fence; review manually.")
         match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
-        if match:
-            token, tail = match.groups()
-            if fence is None:
-                fence = token
-            elif token[0] == fence[0] and len(token) >= len(fence) and not tail.strip():
-                fence = None
-    if fence or content.count("<!--") != content.count("-->"):
+        if fence is not None:
+            if MARKER in line:
+                raise UamlError("NATIVE_ENTRY_CONFLICT", "A UAML native marker is inside a code fence; review manually.")
+            if match:
+                token, tail = match.groups()
+                if token[0] == fence[0] and len(token) >= len(fence) and not tail.strip():
+                    fence = None
+            continue
+        if match and not in_comment:
+            fence = match[1]
+            continue
+        for delimiter in re.findall(r"<!--|-->", line):
+            opening = delimiter == "<!--"
+            if opening == in_comment:
+                raise UamlError("NATIVE_ENTRY_CONFLICT", "Overlapping or out-of-order Markdown comment delimiters; review manually.")
+            in_comment = opening
+    if fence or in_comment:
         raise UamlError("NATIVE_ENTRY_CONFLICT", "Unclosed Markdown fence/comment could hide the reference; review manually.")
 
 
