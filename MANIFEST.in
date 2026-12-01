@@ -1,6 +1,7 @@
-include README.md INSTALL.md ROADMAP.MD CHANGELOG.md LICENSE
+include README.md INSTALL.md guide.md ROADMAP.MD CHANGELOG.md LICENSE
 include REQUIREMENTS.md AGENTS.md AGENTS-MAINTENANCE.md
 include docs/*.md
+include src/uaml/web_assets/index.html src/uaml/web_assets/app.css src/uaml/web_assets/app.js
 prune docs/memory
 recursive-include examples *.py *.md
 recursive-include tests *.py

@@ -22,11 +22,12 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
 MAX_ARTIFACT_BYTES = 17 * 1024 * 1024
+WEB_PACKAGE_FILES = {"web_assets/index.html", "web_assets/app.css", "web_assets/app.js"}
 SDIST_REQUIRED_FILES = {
-    "pyproject.toml", "MANIFEST.in", "LICENSE", "README.md", "INSTALL.md", "ROADMAP.MD", "CHANGELOG.md",
+    "pyproject.toml", "MANIFEST.in", "LICENSE", "README.md", "INSTALL.md", "guide.md", "ROADMAP.MD", "CHANGELOG.md",
     "AGENTS.md", "AGENTS-MAINTENANCE.md", "REQUIREMENTS.md",
     "examples/demo.py", "scripts/verify_distribution.py", "tests/support.py", "docs/MIGRATION-GUIDE.md",
-}
+} | {"src/uaml/" + name for name in WEB_PACKAGE_FILES}
 SDIST_FILE_PATTERNS = ("src/uaml/*.py", "tests/*.py", "scripts/*.py", "docs/*.md", "examples/*.py", "examples/*.md")
 WHEEL_METADATA = {"METADATA", "WHEEL", "RECORD", "entry_points.txt", "top_level.txt", "licenses/LICENSE"}
 
@@ -90,7 +91,11 @@ def audit_entry_points(payload, scripts):
 
 
 def audit_wheel(path, root=ROOT):
-    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    project = config["project"]
+    package_data = set(config.get("tool", {}).get("setuptools", {}).get("package-data", {}).get("uaml", []))
+    if (package_data and package_data != WEB_PACKAGE_FILES) or ((root / "src/uaml/web.py").is_file() and not package_data):
+        raise ValueError("Wheel configuration must declare the complete Web UI asset inventory.")
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         safe_names(names)
@@ -99,12 +104,14 @@ def audit_wheel(path, root=ROOT):
         if any(i.is_dir() or stat.S_IFMT(i.external_attr >> 16) not in (0, stat.S_IFREG) for i in archive.infolist()):
             raise ValueError("Wheel contains non-regular files.")
         expected = {"uaml/" + source.name: source for source in (root / "src/uaml").glob("*.py")}
+        expected.update({"uaml/" + name: root / "src/uaml" / name for name in package_data})
         actual = {name for name in names if name.startswith("uaml/")}
         if actual != set(expected):
-            raise ValueError("Wheel is missing modules or contains unexpected payloads.")
+            raise ValueError("Wheel is missing modules or assets, or contains unexpected payloads.")
         for name, source in expected.items():
             if archive.read(name) != source.read_bytes():
-                raise ValueError("Wheel module differs from the checkout: " + name)
+                kind = "module" if source.suffix == ".py" else "asset"
+                raise ValueError(f"Wheel {kind} differs from the checkout: {name}")
         metadata_paths = [n for n in names if n.endswith(".dist-info/METADATA")]
         if len(metadata_paths) != 1:
             raise ValueError("Wheel must contain one metadata directory.")

@@ -28,3 +28,6 @@ where = ["src"]
 
 [tool.setuptools]
 include-package-data = false
+
+[tool.setuptools.package-data]
+uaml = ["web_assets/index.html", "web_assets/app.css", "web_assets/app.js"]

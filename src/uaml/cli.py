@@ -24,15 +24,16 @@ from . import migration
 from . import native_adapters
 
 
-def parser():
-    result = argparse.ArgumentParser(
+def parser(parser_type=argparse.ArgumentParser):
+    result = parser_type(
         description="UAML portable binding and recovery prototype",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Place --repo, --registry, and --json before the subcommand.\n"
             "\nExamples:\n"
             "  uaml --repo . --json recover --compact\n"
-            '  uaml --repo . --registry "../private/registry.json" knowledge search Python'
+            '  uaml --repo . --registry "../private/registry.json" knowledge search Python\n'
+            "  uaml --repo . web"
         ),
     )
     result.add_argument("--version", action="version", version=__version__)
@@ -135,6 +136,8 @@ def parser():
     find.add_argument("--component-version", dest="version")
     find.add_argument("--status", choices=knowledge.STATUSES)
     find.add_argument("--limit", type=int, default=5)
+    web = commands.add_parser("web", help="open a local browser interface for this checkout and Registry")
+    web.add_argument("--port", type=int, default=8765, help="loopback port, or 0 for an automatic port (default 8765)")
     return result
 
 
@@ -337,21 +340,48 @@ def render(value):
     return "\n".join(lines)
 
 
-def main(argv=None):
-    args = parser().parse_args(argv)
+def execute(args):
     try:
-        value = dispatch(args)
+        return dispatch(args)
     except UamlError as exc:
-        value = {"status": exc.code, "diagnostics": [exc.diagnostic()]}
+        error = exc
     except OSError as exc:
         error = file_access_error(exc, "ACCESS_DENIED") or UamlError(
             "IO_FAILED", "Filesystem operation failed; inspect any prepared journal before retrying.")
-        value = {"status": error.code, "diagnostics": [error.diagnostic()]}
     except UnicodeError:
-        value = {"status": "MEMORY_CORRUPT", "diagnostics": [{"code": "MEMORY_CORRUPT", "message": "Expected UTF-8 text."}]}
+        error = UamlError("MEMORY_CORRUPT", "Expected UTF-8 text.")
+    return {"status": error.code, "diagnostics": [error.diagnostic()]}
+
+
+SUCCESS_STATUSES = {
+    "OK", "RESOLVED", "RECOVERED", "TRUSTED", "CHECKOUT_GRANT_REVOKED", "CHECKOUT_GRANT_ABSENT",
+    "VAULT_INITIALIZED", "VAULT_REGISTERED", "PROJECT_INITIALIZED", "CHECKPOINT_SAVED",
+    "REPAIR_PREVIEW", "REPAIR_NOT_NEEDED", "REPAIRED", "KNOWLEDGE_ADDED", "KNOWLEDGE_FOUND",
+    "KNOWLEDGE_RESULTS", "KNOWLEDGE_DUPLICATE", "KNOWLEDGE_PROPOSED", "KNOWLEDGE_APPLIED",
+    "KNOWLEDGE_ALREADY_APPLIED", "VALIDATED", "FORK_PREVIEW", "FORK_APPLIED", "FORK_ALREADY_APPLIED",
+    "REPLICA_EQUIVALENT", "REPLICA_SELECTED", "NATIVE_ADAPTER_PREVIEW", "NATIVE_ADAPTER_INSTALLED",
+    "NATIVE_ADAPTER_ALREADY_INSTALLED", "ADAPTER_PREVIEW", "ADAPTER_INSTALLED", "ADAPTER_ALREADY_INSTALLED",
+    "SUPERSESSION_PREVIEW", "SUPERSESSION_APPLIED", "SUPERSESSION_ALREADY_APPLIED", "PERMISSIONS_RESTRICTED",
+    "REGISTRY_INITIALIZED", "MIGRATION_CHECKED", "MIGRATION_RULES_PREVIEW", "MIGRATION_RULES_INSTALLED",
+}
+
+
+def main(argv=None):
+    argument_parser = parser()
+    args = argument_parser.parse_args(argv)
+    if args.command == "web":
+        if not 0 <= args.port <= 65535:
+            argument_parser.error("--port must be between 0 and 65535")
+        from .web import serve
+        try:
+            registry_path = registry_location(args.registry)
+        except UamlError as exc:
+            argument_parser.exit(1, f"{exc.code}: {exc}\n")
+        return serve(args.repo, registry_path, args.port)
+    value = execute(args)
     output = json.dumps(value, ensure_ascii=False, indent=2) if args.json else render(value)
     # Preserve Unicode on the Windows console; never execute or interpret notes.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
     print(output)
-    return 0 if value["status"] in {"OK", "RESOLVED", "RECOVERED", "TRUSTED", "CHECKOUT_GRANT_REVOKED", "CHECKOUT_GRANT_ABSENT", "VAULT_INITIALIZED", "VAULT_REGISTERED", "PROJECT_INITIALIZED", "CHECKPOINT_SAVED", "REPAIR_PREVIEW", "REPAIR_NOT_NEEDED", "REPAIRED", "KNOWLEDGE_ADDED", "KNOWLEDGE_FOUND", "KNOWLEDGE_RESULTS", "KNOWLEDGE_DUPLICATE", "KNOWLEDGE_PROPOSED", "KNOWLEDGE_APPLIED", "KNOWLEDGE_ALREADY_APPLIED", "VALIDATED", "FORK_PREVIEW", "FORK_APPLIED", "FORK_ALREADY_APPLIED", "REPLICA_EQUIVALENT", "REPLICA_SELECTED", "NATIVE_ADAPTER_PREVIEW", "NATIVE_ADAPTER_INSTALLED", "NATIVE_ADAPTER_ALREADY_INSTALLED", "ADAPTER_PREVIEW", "ADAPTER_INSTALLED", "ADAPTER_ALREADY_INSTALLED", "SUPERSESSION_PREVIEW", "SUPERSESSION_APPLIED", "SUPERSESSION_ALREADY_APPLIED", "PERMISSIONS_RESTRICTED", "REGISTRY_INITIALIZED", "MIGRATION_CHECKED", "MIGRATION_RULES_PREVIEW", "MIGRATION_RULES_INSTALLED"} else 1
+    return 0 if value["status"] in SUCCESS_STATUSES else 1

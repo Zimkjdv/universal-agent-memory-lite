@@ -8,7 +8,7 @@ class CliHelpTests(unittest.TestCase):
         result = subprocess.run([sys.executable, "-m", "uaml", "--help"], capture_output=True, encoding="utf-8", check=True)
         self.assertEqual(result.stderr, "")
         commands = ("registry", "migration", "doctor", "resolve", "recover", "adapter", "validate",
-                    "checkpoint", "repair", "vault", "project", "knowledge")
+                    "checkpoint", "repair", "vault", "project", "knowledge", "web")
         for command in commands:
             with self.subTest(command=command):
                 self.assertRegex(result.stdout, rf"(?m)^    {command} +\S")

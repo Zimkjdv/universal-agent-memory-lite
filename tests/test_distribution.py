@@ -11,8 +11,8 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-from scripts.verify_distribution import (ROOT, audit_entry_points, audit_sdist, audit_wheel, audit_wheel_record, requirement,
-                                         safe_names, sdist_sources, verify)
+from scripts.verify_distribution import (ROOT, WEB_PACKAGE_FILES, audit_entry_points, audit_sdist, audit_wheel,
+                                         audit_wheel_record, requirement, safe_names, sdist_sources, verify)
 
 
 class DistributionTests(unittest.TestCase):
@@ -39,11 +39,12 @@ class DistributionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="uaml-replaced-wheel-") as folder:
             path = Path(folder) / "replaced.whl"
             with zipfile.ZipFile(path, "w") as archive:
-                for source in (ROOT / "src/uaml").glob("*.py"):
+                package = ROOT / "src/uaml"
+                for source in [*package.glob("*.py"), *(package / name for name in WEB_PACKAGE_FILES)]:
                     payload = source.read_bytes()
                     if source.name == "cli.py":
                         payload += b"\n# differs from reviewed source\n"
-                    archive.writestr("uaml/" + source.name, payload)
+                    archive.writestr("uaml/" + source.relative_to(package).as_posix(), payload)
             with self.assertRaisesRegex(ValueError, "Wheel module differs"):
                 audit_wheel(path)
 

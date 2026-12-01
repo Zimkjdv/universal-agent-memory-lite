@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152c24">
+  <title>UAML · 專案記憶工作區</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#overview" aria-label="UAML 工作區總覽">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span><strong>UAML</strong><small>專案記憶工作區</small></span>
+    </a>
+
+    <nav class="nav" aria-label="工作區導覽">
+      <div class="nav-label">工作區</div>
+      <a href="#overview" data-page="overview" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span>總覽</a>
+      <a href="#memory" data-page="memory"><span class="nav-icon" aria-hidden="true">▤</span>專案記憶</a>
+      <a href="#knowledge" data-page="knowledge"><span class="nav-icon" aria-hidden="true">◎</span>知識庫</a>
+      <a href="#vault" data-page="vault"><span class="nav-icon" aria-hidden="true">◇</span>Vault 與授權</a>
+      <a href="#tools" data-page="tools"><span class="nav-icon" aria-hidden="true">⌘</span>工具與維護</a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <a class="guide-link" href="#guide" data-page="guide"><span class="nav-icon" aria-hidden="true">?</span>使用指南</a>
+      <div class="sidebar-status"><span class="dot" aria-hidden="true"></span><span>本機模式</span><span id="app-version"></span></div>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb"><span>工作區</span><span class="crumb-divider" aria-hidden="true">/</span><strong id="crumb">總覽</strong></div>
+      <div class="top-controls">
+        <button type="button" class="plain-button refresh-button" id="refresh" aria-label="重新整理"><span aria-hidden="true">↻</span><span class="refresh-label">重新整理</span></button>
+        <button type="button" class="scope-button" id="open-scope" title="查看 Repo 與 Registry">
+          <span class="repo-icon" aria-hidden="true"></span><span id="repo-label">本機 Repo</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="content" id="main-content">
+      <div class="error-banner" id="app-error" role="alert" hidden></div>
+      <section id="overview" aria-labelledby="overview-title">
+        <div class="page-heading">
+          <h1 id="overview-title">工作區總覽</h1>
+          <p>查看專案、記憶與 Vault 的目前狀態。</p>
+        </div>
+
+        <div class="overview-grid">
+          <article class="hero">
+            <div class="hero-content">
+              <div class="hero-label"><span class="hero-label-icon" aria-hidden="true">▤</span> 專案接管</div>
+              <h2>接續上次工作</h2>
+              <p>取回已保存的任務、阻礙與下一步，並核對目前的 Git 狀態。</p>
+              <div class="hero-actions">
+                <button type="button" class="button lime" data-action="recover" data-run="true"><span aria-hidden="true">↻</span> 恢復記憶</button>
+                <button type="button" class="button hero-secondary" data-action="compact">產生交接摘要</button>
+              </div>
+            </div>
+            <div class="archive-art" aria-hidden="true">
+              <span class="art-orbit orbit-one"></span><span class="art-orbit orbit-two"></span>
+              <span class="art-spark spark-one"></span><span class="art-spark spark-two"></span>
+              <span class="art-sheet sheet-back"></span><span class="art-sheet sheet-middle"></span>
+              <span class="art-sheet sheet-front"><i></i><i></i><i></i></span>
+              <span class="art-folder"><i></i></span><span class="art-seal">✓</span>
+            </div>
+          </article>
+
+          <article class="panel binding-card">
+            <div class="binding-heading"><span class="square-icon mint" aria-hidden="true">◇</span><h2>連線與授權</h2></div>
+            <dl class="binding-list">
+              <div><dt>Vault 綁定</dt><dd><span class="status-badge neutral" id="binding-state">查詢中</span></dd></div>
+              <div><dt>Git 分支</dt><dd class="mono" id="git-branch">—</dd></div>
+              <div><dt>Knowledge</dt><dd id="knowledge-state">—</dd></div>
+            </dl>
+            <a class="binding-link" href="#vault">管理 Vault 與授權</a>
+          </article>
+        </div>
+
+        <section class="quick-section" aria-labelledby="quick-title">
+          <div class="section-heading"><h2 id="quick-title">常用操作</h2></div>
+          <div class="quick-grid">
+            <button type="button" class="panel quick-card" data-action="checkpoint">
+              <span class="square-icon mint" aria-hidden="true">▤</span><strong>保存 Checkpoint</strong><small>保存已編輯的記憶與 Git 快照</small>
+            </button>
+            <button type="button" class="panel quick-card" data-action="knowledge-search">
+              <span class="square-icon sand" aria-hidden="true">◎</span><strong>搜尋知識</strong><small>查找已授權的本機筆記</small>
+            </button>
+            <button type="button" class="panel quick-card" data-action="validate" data-run="true">
+              <span class="square-icon violet" aria-hidden="true">✓</span><strong>驗證專案記憶</strong><small>檢查來源、章節及 checkpoint</small>
+            </button>
+            <button type="button" class="panel quick-card" data-action="migration-check">
+              <span class="square-icon sky" aria-hidden="true">⇄</span><strong>預檢遷移</strong><small>確認 Clone 或複製前的狀態</small>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel activity-panel" aria-labelledby="activity-title">
+          <div class="activity-header"><h2 id="activity-title">本次操作</h2><span id="activity-count">0 筆</span></div>
+          <div id="activity" class="activity-empty">執行的操作與結果會顯示在這裡。</div>
+        </section>
+      </section>
+
+      <section id="operations" hidden aria-labelledby="operation-heading">
+        <div class="page-heading"><h1 id="operation-heading"></h1><p id="operation-description"></p></div>
+        <div class="operation-grid">
+          <article class="panel action-panel">
+            <label for="action-select">選擇操作</label>
+            <div class="select-wrap"><select id="action-select"></select></div>
+            <div class="selected-heading"><h2 id="action-title"></h2><span class="status-badge neutral" id="action-type"></span></div>
+            <p class="action-description" id="action-description"></p>
+            <form id="action-form">
+              <div class="fields" id="action-fields"></div>
+              <button class="button primary" id="run-action" type="submit">執行操作</button>
+            </form>
+          </article>
+          <article class="panel result-panel" id="results" aria-live="polite"></article>
+        </div>
+      </section>
+
+      <section id="guide" hidden aria-labelledby="guide-heading">
+        <div class="page-heading"><h1 id="guide-heading">使用指南</h1><p>初始化、保存與審閱本機專案記憶。</p></div>
+        <div class="guide-grid">
+          <article class="panel guide-card">
+            <span class="square-icon mint" aria-hidden="true">◇</span><h2>開始使用</h2>
+            <ol>
+              <li>為已存在的目錄初始化 Vault，再將它註冊到目前的 Registry。</li>
+              <li>用 Vault ID 初始化專案，審閱專案檔和反向索引，再授權目前的 checkout。</li>
+              <li>Knowledge 權限預設關閉。只在需要搜尋或更新時選擇唯讀或讀取與寫入。</li>
+            </ol>
+            <button class="button primary" type="button" data-action="vault-init">初始化 Vault</button>
+          </article>
+          <article class="panel guide-card">
+            <span class="square-icon sand" aria-hidden="true">▤</span><h2>保存與接續</h2>
+            <p>用文字編輯器更新 Repository 中的 <code>docs/memory/PROJECT-STATE.md</code> 和 <code>HANDOFF.md</code>，再執行保存 Checkpoint。</p>
+            <p>恢復時核對快照、來源雜湊、Git 狀態和診斷，再採用歷史筆記中的資訊。</p>
+            <button class="button soft" type="button" data-action="recover">恢復專案記憶</button>
+          </article>
+          <article class="panel guide-card">
+            <span class="square-icon violet" aria-hidden="true">✓</span><h2>預覽與確認</h2>
+            <p>修復、修訂、替代、Fork、Git 規則及 Agent 入口有獨立的預覽或準備流程。審閱差異後才使用計畫 SHA-256 套用。</p>
+            <p>本機工作區的 Repo 與 Registry 由 <code>uaml web</code> 啟動參數指定。</p>
+            <button class="button soft" type="button" id="guide-scope">查看目前路徑</button>
+          </article>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <div class="dialog-body">
+      <span class="square-icon sand" aria-hidden="true">!</span><h2 id="confirm-title">確認寫入</h2>
+      <p id="confirm-description"></p><dl id="confirm-values" class="detail-list"></dl>
+      <div class="dialog-actions">
+        <button type="button" class="button soft" id="cancel-write">返回審閱</button>
+        <button type="button" class="button primary" id="confirm-write">確認執行</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="scope-dialog" aria-labelledby="scope-title">
+    <div class="dialog-body">
+      <span class="square-icon mint" aria-hidden="true">▦</span><h2 id="scope-title">目前工作區</h2>
+      <dl class="detail-list">
+        <div><dt>Repository</dt><dd id="scope-repo">載入中</dd></div>
+        <div><dt>Registry</dt><dd id="scope-registry">載入中</dd></div>
+      </dl>
+      <p>要切換工作區，請以對應的 Repo 和 Registry 參數啟動 UAML Web UI。</p>
+      <div class="dialog-actions"><button type="button" class="button primary" id="close-scope">關閉</button></div>
+    </div>
+  </dialog>
+
+  <noscript><div class="error-banner noscript">Web UI 需要啟用 JavaScript。也可使用 <code>uaml --help</code>。</div></noscript>
+</body>
+</html>

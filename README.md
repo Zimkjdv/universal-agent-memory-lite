@@ -4,7 +4,7 @@
 
 UAML 以可攜式 Repository–Vault Binding，連結 Git 專案、專案交接記錄與本地 Obsidian 知識庫，讓 Codex、Claude Code 及未來其他 Agent 接續已持久化的開發工作。
 
-> **目前狀態：可本地安裝的 CLI 雛形 `0.1.0.dev0`，完整 MVP 尚未完成。**
+> **目前狀態：可本地安裝的 `0.1.0.dev0` 開發版，提供 CLI 與選用的 Web UI。完整 MVP 尚未完成。**
 > 2026-10-22 已獲授權先實作 Roadmap 的部分核心項目。具備身份初始化、Registry、checkout 授權、保存／恢復與中斷補完，以及明確授權的共用知識儲存／搜尋、去重、安全修訂與雙向替代關聯。已有 Agent 獨立手動入口、選配原生短引用及新私有目錄保護。GitHub Clone 已在獨立 Windows 11 虛擬機驗證，真實 Agent 雙向接管暫緩。`v0.1.0` 是目標首版。
 
 ## 目標情境
@@ -49,6 +49,7 @@ Local-first 指 UAML 的儲存、解析與搜尋在本機進行；雲端 Agent �
 | [Roadmap](ROADMAP.MD) | Phase 1–7、MVP 順序與批准閘門 |
 | [Changelog](CHANGELOG.md) | 真正已完成的變更，與未發布狀態 |
 | [雛形安裝與試用](INSTALL.md) | 本地安裝、一次性示範、命令與已知限制 |
+| [Web UI 使用指南](guide.md) | 從瀏覽器操作專案記憶、知識庫、Vault 授權與維護工具 |
 | [Codex／Claude 接管指南](docs/AGENT-GUIDE.md) | 最小適配入口、手動啟用、新對話及雙向交接 |
 | [跨電腦遷移指南](docs/MIGRATION-GUIDE.md) | 來源預檢、Git 換行保護、Clone／本地複製與新機定位 |
 | [建置與發布檢查](docs/RELEASE-CHECKLIST.md) | wheel／sdist、離線安裝驗證、CI 及正式版本閘門 |
@@ -79,7 +80,9 @@ python -m venv .venv
 3. 更新 State／Handoff 的正文，以 `checkpoint` 保存，再以 `recover` 或 `recover --compact` 讀回。[保存與恢復](INSTALL.md#保存與恢復)
 4. `project trust --knowledge none` 保留反向專案索引的讀取授權並關閉 Knowledge 存取。`project untrust` 撤銷目前 checkout 的索引及 Knowledge 授權，本地 Repository 已保存的記憶仍可讀取。[撤銷授權](INSTALL.md#撤銷授權)
 
-`uaml --help` 列出所有命令群組，包括 `vault`、`project`、`knowledge`、`registry`、`migration`、`adapter`、`doctor`、`resolve`、`validate`、`checkpoint`、`recover`、`repair`。唯讀 `validate --knowledge` 可檢查已授權的知識關聯。Repair 與 Fork 的套用需要預覽產生的 `plan_hash`。
+啟動 `uaml --repo . web` 即可從本機瀏覽器操作目前 checkout。使用自訂 Registry 時，把 `--registry` 放在 `web` 前面。[Web UI 使用指南](guide.md)
+
+`uaml --help` 列出所有命令群組，包括 `vault`、`project`、`knowledge`、`registry`、`migration`、`adapter`、`doctor`、`resolve`、`validate`、`checkpoint`、`recover`、`repair`、`web`。唯讀 `validate --knowledge` 可檢查已授權的知識關聯。Repair 與 Fork 的套用需要預覽產生的 `plan_hash`。
 
 明確使用 `project trust --knowledge read` 或 `project trust --knowledge write` 才開放綁定的 Knowledge 子樹。可用 `knowledge add/search/get` 保存及查詢有來源、適用環境與驗證資訊的 Markdown。
 

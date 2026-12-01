@@ -2,11 +2,15 @@
 
 ## [Unreleased]
 
-目前版本為 CLI 雛形 `0.1.0.dev0`。以下按提交日期（Asia/Taipei）由新到舊排列，同日依 Git 歷史由新到舊。下一版的工作與正式驗收見 [ROADMAP](ROADMAP.MD)。
+目前版本為 `0.1.0.dev0`，提供 CLI 與選用的本機 Web UI。以下按提交日期（Asia/Taipei）由新到舊排列，同日依 Git 歷史由新到舊。下一版的工作與正式驗收見 [ROADMAP](ROADMAP.MD)。
 
 截至 2026-12-01，GitHub main 的 83 筆提交包含 80 個不同的路線圖版本，從 `roadmap.md` 到 `ROADMAP.MD`。原文以編號、狀態文字與里程碑表格記錄進度，沒有 Markdown 勾選框。以下將 19 輪 75 項及其他 8 筆提交逐筆列出。每個「驗收」只涵蓋該筆記錄的結果；歷史測試數採當時版本，平台限制與正式情境另見[驗收計畫](docs/ACCEPTANCE-TESTS.md)。
 
 ### 2026-12-02
+
+- [x] **新增本機 Web UI。**
+  - [x] 提供 35 個專案記憶、知識庫、Vault 授權及維護操作，沿用 CLI 的授權、診斷與預覽雜湊檢查。[Web UI 使用指南](guide.md)
+  - [x] 以合成 Repo、Vault 和 Registry 驗證瀏覽器中的恢復、保存確認、知識搜尋與讀取，以及 Git 規則預覽及套用。
 
 - [x] **完成 M8 的開發版封裝預檢。**
   - [x] 對 `aeb95f3` 四組 GitHub Actions 均取得 `DISTRIBUTION_VERIFIED`、離線安裝與 390 項測試紀錄。Windows 各 385 項通過、5 項跳過，Ubuntu 各 379 項通過、11 項跳過。[封裝雜湊與紀錄](docs/RELEASE-CHECKLIST.md#開發版封裝預檢2026-12-02)
