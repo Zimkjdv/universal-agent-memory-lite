@@ -1,8 +1,8 @@
 """A bounded JSON projection of persisted evidence, never an inferred task summary."""
 import json
-import re
 
 from .errors import UamlError
+from .formats import second_level_sections
 from .recovery import recover
 
 DEFAULT_BUDGET = 32 * 1024
@@ -20,24 +20,8 @@ def clip(value, size):
 
 
 def split_sections(body):
-    result, title, lines, fence = [], "Document", [], None
-    for line in body.splitlines():
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
-        if marker:
-            token, rest = marker.groups()
-            if fence is None:
-                fence = (token[0], len(token))
-            elif token[0] == fence[0] and len(token) >= fence[1] and not rest.strip():
-                fence = None
-        heading = re.match(r"^ {0,3}##\s+(.+?)\s*#*\s*$", line) if fence is None and not marker else None
-        if heading:
-            if lines:
-                result.append((title, "\n".join(lines).strip()))
-            title, lines = heading[1].strip(), []
-        else:
-            lines.append(line)
-    if lines:
-        result.append((title, "\n".join(lines).strip()))
+    result = [(title if title is not None else "Document", "\n".join(lines).strip())
+              for title, lines in second_level_sections(body) if lines]
     order = {name: i for i, name in enumerate(PRIORITY)}
     return sorted(result, key=lambda item: order.get(item[0], len(order)))
 

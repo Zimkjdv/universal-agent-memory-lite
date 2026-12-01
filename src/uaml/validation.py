@@ -1,11 +1,10 @@
 """Read-only structural/integrity checks; never certify technical correctness."""
-import re
 from pathlib import Path
 
 from . import knowledge, registry
 from .binding import load_project
 from .errors import UamlError
-from .formats import digest, frontmatter, project_link, read_bytes
+from .formats import digest, frontmatter, project_link, read_bytes, second_level_sections
 from .paths import unlinked_file
 from .recovery import recover
 
@@ -18,28 +17,10 @@ SECTIONS = {
 
 
 def sections(body, kind, path):
-    headings, current, fence = {}, None, None
-    for line in body.splitlines():
-        fenced = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
-        if fenced:
-            marker, rest = fenced.groups()
-            if fence is None:
-                fence = (marker[0], len(marker))
-            elif marker[0] == fence[0] and len(marker) >= fence[1] and not rest.strip():
-                fence = None
-            if current:
-                headings[current][-1].append(line)
-            continue
-        if fence:
-            if current and line.strip():
-                headings[current][-1].append(line)
-            continue
-        heading = re.match(r"^ {0,3}##\s+(.+?)\s*#*\s*$", line)
-        if heading:
-            current = heading[1].strip()
-            headings.setdefault(current, []).append([])
-        elif current and line.strip():
-            headings[current][-1].append(line)
+    headings = {}
+    for title, lines in second_level_sections(body):
+        if title:
+            headings.setdefault(title, []).append(any(line.strip() for line in lines))
     issues = []
     for aliases in SECTIONS[kind]:
         matches = [body for alias in aliases for body in headings.get(alias, [])]

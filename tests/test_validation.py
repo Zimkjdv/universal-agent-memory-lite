@@ -6,6 +6,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from uaml.binding import trust
+from uaml.context import encode, recover_context
 from uaml.formats import frontmatter, markdown
 from uaml.knowledge import add, scan
 from uaml.project_memory import checkpoint
@@ -35,16 +36,32 @@ class ValidationTests(Workspace):
         self.assertTrue(any(c["area"] == "handoff" and c["status"] == "VALID" for c in result["checks"]))
         self.assertTrue(any(c["area"] == "project_state" and c["status"] == "UNVERIFIED" for c in result["checks"]))
 
-    def test_missing_duplicate_and_empty_sections_are_reported(self):
+    def test_validate_and_compact_share_section_boundaries(self):
         file = self.repo / "docs/memory/HANDOFF.md"
         header, body = frontmatter(file.read_bytes())
         body = body.replace("## 下一步\n補齊實際工作與驗證結果。", "## 下一步\n")
-        body += "\n## 已完成\nconflicting second section\n"
+        body += (
+            "\n## 已完成\n另一份完成紀錄。\n"
+            "   ````markdown\n## Blockers\n虛構阻礙。\n```\n## 下一步\n虛構下一步。\n````\n"
+            "~~~text\n## 測試與驗證\n虛構驗證。\n~~~\n"
+        )
         file.write_bytes(markdown(header, body))
         checkpoint(self.git, self.registry, "manual")
         result = validate(self.git, self.registry)
         issues = [d for d in result["diagnostics"] if d["code"] == "MEMORY_SECTION_INVALID"]
-        self.assertEqual(len(issues), 2)
+        self.assertEqual([issue["message"] for issue in issues],
+                         ["Expected one nonempty section: 已完成.", "Expected one nonempty section: 下一步."])
+
+        compact = recover_context(self.git, self.registry, 8192)
+        handoff = next(source for source in compact["sources"] if source["metadata"]["kind"] == "handoff")
+        parts = handoff["sections"]
+        titles = [section["title"] for section in parts]
+        self.assertEqual(titles.count("Blockers"), 1)
+        self.assertEqual(titles.count("已完成"), 2)
+        self.assertNotIn("測試與驗證", titles)
+        self.assertFalse(any(part["untrusted_markdown"] for part in parts if part["title"] == "下一步"))
+        self.assertLess(titles.index("Blockers"), titles.index("已完成"))
+        self.assertLessEqual(len(encode(compact).encode("utf-8")), 8192)
 
     def test_headings_inside_code_do_not_satisfy_missing_sections(self):
         file = self.repo / "docs/memory/HANDOFF.md"

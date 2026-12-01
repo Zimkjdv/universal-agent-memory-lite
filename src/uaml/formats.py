@@ -286,6 +286,27 @@ def markdown(header: dict, body: str) -> bytes:
     return b"---\n" + yaml_bytes(header) + b"---\n" + body.encode("utf-8")
 
 
+def second_level_sections(body: str):
+    """Yield the preamble and each heading's lines, including empty sections."""
+    title, lines, fence = None, [], None
+    for line in body.splitlines():
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if marker:
+            token, rest = marker.groups()
+            if fence is None:
+                fence = (token[0], len(token))
+            elif token[0] == fence[0] and len(token) >= fence[1] and not rest.strip():
+                fence = None
+        elif fence is None:
+            heading = re.match(r"^ {0,3}##\s+(.+?)\s*#*\s*$", line)
+            if heading:
+                yield title, lines
+                title, lines = heading[1].strip(), []
+                continue
+        lines.append(line)
+    yield title, lines
+
+
 def project_link(value, manifest):
     fields(value, ("schema_version", "kind", "revision", "project_id", "project_memory_id", "vault_id", "project_name", "state_authority", "knowledge_ids"), ("repository_url",))
     base(value, "project_link")

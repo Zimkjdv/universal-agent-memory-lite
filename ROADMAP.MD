@@ -6,9 +6,6 @@
 
 以下是待做工作及驗收條件。首版的使用者介面是命令列和 Markdown 接管文件。[產品需求](docs/PRODUCT-REQUIREMENTS.md)
 
-- [ ] **P2　讓恢復與驗證共用 Markdown 章節辨識。** `context.split_sections` 與 `validation.sections` 各自辨識二級標題及 code fence。未來若只改其中一處，可能出現驗證接受某個章節、精簡接管卻找不到它的情況。適合共用的是標題與 fence 的辨識；優先順序、截斷與必填章節規則各有不同用途。[精簡恢復](src/uaml/context.py) · [章節驗證](src/uaml/validation.py)
-  - [ ] 驗收：以同一組中文標題、空／重複章節、反引號與波浪號 fence、區塊內假標題驗證兩條入口辨識相同的章節邊界。保留 validate 的缺漏診斷與 compact 的優先順序及 UTF-8 輸出上限。
-
 - [ ] **P2　對齊新手指南、已實作命令與接管證據。** README 的命令總覽未列 `project untrust`，安裝指南已有完整撤權步驟。README 對真實接管只寫「仍待完成」，使用者難以分辨已有證據的 Codex CLI 路徑與仍待測的雙向交接。[README](README.md) · [安裝指南](INSTALL.md) · [實機驗收](docs/ACCEPTANCE-TESTS.md)
   - [ ] 驗收：讀者可由首頁走完「安裝 → 初始化 → 授權 → 保存 → 恢復 → 撤權」，理解 `trust --knowledge none` 與 `untrust` 各自保留哪些存取權。每個指令範例用實際 parser 核對，接管狀態連到對應平台與驗收記錄。
 
