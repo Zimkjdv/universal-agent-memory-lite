@@ -7,7 +7,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from .errors import UamlError, file_access_error, windows_sharing_error
-from .formats import check_document_size, digest, json_bytes, now, read_bytes
+from .formats import (MAX_DOCUMENT, check_document_size, digest, json_bytes, matches_regular_file,
+                      now, read_at_most)
 from .private_storage import ensure_private_directory, verify_private_permissions
 
 
@@ -82,17 +83,24 @@ def replacement_info(path):
     return info
 
 
+def read_verified_bytes(path, info):
+    data = read_at_most(path, MAX_DOCUMENT + 1, missing="WRITE_CONFLICT", expected_file=info)
+    check_document_size(data)
+    try:
+        current = path.lstat()
+    except FileNotFoundError as exc:
+        raise UamlError("WRITE_CONFLICT", "File disappeared during verification.") from exc
+    if not matches_regular_file(info, current):
+        raise UamlError("WRITE_CONFLICT", "File changed during verification.")
+    return data
+
+
 def read_replace_target(path, expected, original=None):
     info = replacement_info(path)
     if original is not None and not os.path.samestat(info, original):
         raise UamlError("WRITE_CONFLICT", "The replace target was exchanged during preparation.")
-    try:
-        data = read_bytes(path)
-    except UamlError as exc:
-        if exc.code == "MEMORY_MISSING":
-            raise UamlError("WRITE_CONFLICT", "The replace target disappeared during preparation.") from exc
-        raise
-    if not os.path.samestat(info, replacement_info(path)) or digest(data) != expected:
+    data = read_verified_bytes(path, info)
+    if digest(data) != expected:
         raise UamlError("WRITE_CONFLICT", "The replace target changed; no overwrite performed.")
     return data, info
 
@@ -150,7 +158,9 @@ def _write(path, data, expected, backups, private):
                     if sharing_error is not None:
                         raise sharing_error from exc
                 raise
-        if not os.path.samestat(path.lstat(), staged) or digest(read_bytes(path)) != data_hash:
+        published = path.lstat()
+        if (not os.path.samestat(published, staged) or published.st_nlink != (2 if old is None else 1)
+                or digest(read_verified_bytes(path, published)) != data_hash):
             raise UamlError("WRITE_CONFLICT", "Target changed after publication; inspect backups.")
     finally:
         try:

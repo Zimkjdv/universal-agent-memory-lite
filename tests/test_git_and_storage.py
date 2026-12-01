@@ -256,7 +256,7 @@ class StorageTests(Workspace):
         target = self.base / "existing.md"
         target.write_bytes(b"user data")
         backups = self.base / "unused backups"
-        with patch("uaml.storage.read_bytes", side_effect=AssertionError("existing target opened")):
+        with patch("uaml.storage.read_at_most", side_effect=AssertionError("existing target opened")):
             with self.assertRaises(UamlError) as caught:
                 write(target, b"ignored", None, backups)
         self.assertEqual(caught.exception.code, "WRITE_CONFLICT")
@@ -283,12 +283,40 @@ class StorageTests(Workspace):
         unrelated = self.base / "other.md"
         unrelated.write_bytes(b"saved bytes")
         os.link(unrelated, target)
-        with patch("uaml.storage.read_bytes", side_effect=AssertionError("linked target opened")):
+        with patch("uaml.storage.read_at_most", side_effect=AssertionError("linked target opened")):
             with self.assertRaises(UamlError) as error:
                 write(target, b"new bytes", digest(b"saved bytes"))
         self.assertEqual(error.exception.code, "UNSAFE_PATH")
         self.assertTrue(target.samefile(unrelated))
         self.assertEqual(unrelated.read_bytes(), b"saved bytes")
+
+    def test_replace_does_not_read_a_file_swapped_during_open(self):
+        import builtins
+
+        target = self.base / "target.md"
+        retired = self.base / "retired.md"
+        payload = b"identical text"
+        target.write_bytes(payload)
+        backups = self.base / "backups"
+        opened = builtins.open
+
+        def open_after_swap(path, *args, **kwargs):
+            self.assertEqual(path, target)
+            target.rename(retired)
+            with opened(target, "wb") as replacement:
+                replacement.write(payload)
+            stream = opened(path, *args, **kwargs)
+            stream.read = lambda *args: self.fail("replacement bytes read")
+            return stream
+
+        with patch("uaml.formats.open", side_effect=open_after_swap, create=True) as handler:
+            with self.assertRaises(UamlError) as error:
+                write(target, b"new bytes", digest(payload), backups)
+        handler.assert_called_once()
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(target.read_bytes(), payload)
+        self.assertEqual(retired.read_bytes(), payload)
+        self.assertFalse(backups.exists())
 
     def test_replace_preserves_a_new_file_even_with_the_same_bytes(self):
         target = self.base / "target.md"

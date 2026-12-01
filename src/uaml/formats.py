@@ -3,6 +3,7 @@ import json
 import math
 import os
 import re
+import stat
 import unicodedata
 from datetime import datetime, timezone
 from itertools import chain
@@ -30,10 +31,31 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def read_at_most(path: Path, size: int, missing="MEMORY_MISSING") -> bytes:
+def matches_regular_file(expected, current):
+    return (stat.S_ISREG(current.st_mode)
+            and not getattr(current, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            and os.path.samestat(expected, current)
+            and expected.st_nlink == current.st_nlink
+            and expected.st_size == current.st_size
+            and expected.st_mtime_ns == current.st_mtime_ns)
+
+
+def nonblocking_open(path, flags):
+    return os.open(path, flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+
+
+def read_at_most(path: Path, size: int, missing="MEMORY_MISSING", *, expected_file=None) -> bytes:
     try:
-        with path.open("rb") as stream:
-            return stream.read(size)
+        if expected_file is None:
+            with path.open("rb") as stream:
+                return stream.read(size)
+        with open(path, "rb", opener=nonblocking_open) as stream:
+            if not matches_regular_file(expected_file, os.fstat(stream.fileno())):
+                raise UamlError("WRITE_CONFLICT", "File changed before its contents could be verified.")
+            data = stream.read(size)
+            if not matches_regular_file(expected_file, os.fstat(stream.fileno())):
+                raise UamlError("WRITE_CONFLICT", "File changed while its contents were being verified.")
+            return data
     except FileNotFoundError as exc:
         raise UamlError(missing, "Required file is missing.") from exc
     except OSError as exc:
