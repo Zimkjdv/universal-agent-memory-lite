@@ -130,6 +130,12 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T13 最小依賴及手動 Markdown 降級（2026-12-01）
+
+Windows 10、Python 3.12.10、Git 2.42.0.windows.2，從 sdist 建置 wheel 並核對兩份封裝內容，再由新 venv 在專案目錄外用 `pip --isolated install --no-index` 安裝 wheel。環境包含 pip、PyYAML 6.0.3、UAML 0.1.0.dev0，`pip check` 通過，module 來源在新 venv。隔離示範完成 Binding、讀取、`CHECKPOINT_SAVED`、`RECOVERED` 及過時降級。這組流程使用 Python、Git 與 PyYAML。
+
+人工降級另用沒有 UAML 命令的 PowerShell 以 UTF-8 直接讀取 Handoff，找到保存的驗證標記，閱讀前後所有合成檔案 bytes 一致。測試 wheel SHA-256 為 `e4831c84244589289107e8e07bdbe80bc8b2f215bd8fbddc3613048585d4e7c2`，sdist 為 `ac52708c9d1ac8ebba4017b149ec0f673f0c669307122728718480af8637b679`。
+
 ### T12 安全與非侵入（2026-12-01）
 
 Windows 10 使用合成資料核對既有規範與工作樹、假憑證、不可信筆記、越界 junction、原生 Windows DACL 及程序競爭。手動入口只建立預覽列出的檔案，既有指令與工作成果只讀。Codex 明確批准的原生追加保留原檔身份與權限。憑證檢查在備份／寫入及顯示前拒絕假憑證。讀取和搜尋含合成注入文字的筆記時，內容以 `untrusted_markdown` 輸出並帶使用警告，所有合成檔案前後逐位元組一致。
