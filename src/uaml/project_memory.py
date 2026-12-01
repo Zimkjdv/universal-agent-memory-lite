@@ -135,7 +135,7 @@ def init_project(git: Git, registry_path: Path, vault_id: str, name: str):
     require_local_registry(registry_path, git.root)
     value = registry.load(registry_path)
     path = registry.selected(value, vault_id)
-    metadata = registry.read_vault(path)
+    metadata, vault_raw = registry.read_vault_snapshot(path)
     if metadata["vault"]["id"] != vault_id:
         raise UamlError("VAULT_ID_MISMATCH", "Selected Vault ID differs from the requested ID.")
     manifest = {"schema_version": 1, "kind": "uaml_project", "revision": 1,
@@ -148,16 +148,31 @@ def init_project(git: Git, registry_path: Path, vault_id: str, name: str):
     link = {"schema_version": 1, "kind": "project_link", "revision": 1,
             "project_id": manifest["project"]["id"], **manifest["binding"], "project_name": name,
             "state_authority": "repository", "knowledge_ids": []}
-    targets = [unlinked_file(git.root, ".uaml/project.yaml"), link_path(path, metadata, manifest),
-               *(unlinked_file(git.root, manifest["memory"][key]) for key in ("project_state", "handoff", "checkpoint"))]
-    if any(target.exists() for target in targets):
-        raise UamlError("WRITE_CONFLICT", "Initialization would overwrite existing files.")
+    manifest_payload = yaml_bytes(manifest)
+    link_payload = markdown(link, "# Project link\n\nCurrent state and handoff are authoritative in the repository.\n")
+    for payload in (manifest_payload, link_payload):
+        check_document_size(payload)
+
+    def check_targets():
+        manifest_path = unlinked_file(git.root, ".uaml/project.yaml")
+        project_link_path = link_path(path, metadata, manifest)
+        targets = [manifest_path, project_link_path, *(unlinked_file(git.root, manifest["memory"][key])
+                   for key in ("project_state", "handoff", "checkpoint"))]
+        if any(target.exists() for target in targets):
+            raise UamlError("WRITE_CONFLICT", "Initialization would overwrite existing files.")
+        return manifest_path, project_link_path
+
+    check_targets()
     with lock(unlinked_file(git.root, ".uaml/write.lock")), lock(unlinked_file(path, ".uaml/write.lock")):
+        current_path = registry.selected(registry.load(registry_path), vault_id)
+        if current_path != path or registry.read_vault_snapshot(path)[1] != vault_raw:
+            raise UamlError("WRITE_CONFLICT", "Vault selection or identity changed before initialization.")
+        manifest_path, project_link_path = check_targets()
         marker = require_no_pending_checkpoint(git)
         transactions = artifact_directory(registry_path, "transactions")
         # No cross-filesystem rollback: a partial initialization stays visible for diagnosis.
-        write(targets[0], yaml_bytes(manifest), None)
-        write(targets[1], markdown(link, "# Project link\n\nCurrent state and handoff are authoritative in the repository.\n"), None)
+        write(manifest_path, manifest_payload, None)
+        write(project_link_path, link_payload, None)
         _save(git, registry_path, manifest, "uaml", marker, transactions, initial=True)
     return {"status": "PROJECT_INITIALIZED", "project": manifest["project"], "binding": manifest["binding"],
             "next_step": "Review .uaml/project.yaml, then run project trust to approve this checkout."}

@@ -1,5 +1,6 @@
 import os
 import shutil
+from contextlib import contextmanager
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ from uaml.formats import frontmatter, markdown, parse_yaml, yaml_bytes
 from uaml.git_state import Git
 from uaml.project_memory import init_project
 from uaml.recovery import recover
+from uaml.storage import lock
 
 from .support import Workspace
 
@@ -212,6 +214,46 @@ class BindingTests(Workspace):
         value["vaults"][0]["selected_candidate_id"] = {}
         self.registry.write_text(json.dumps(value), encoding="utf-8")
         self.assertEqual(resolve(self.git, self.registry)["status"], "SCHEMA_INVALID")
+
+    def test_init_rechecks_new_memory_file_before_publishing(self):
+        handoff = self.repo / "docs/memory/HANDOFF.md"
+        handoff.parent.mkdir(parents=True)
+        manual = b"User work created while initialization locks were acquired."
+
+        @contextmanager
+        def add_handoff(path):
+            with lock(path):
+                if path.parent == self.vault / ".uaml":
+                    handoff.write_bytes(manual)
+                yield
+
+        with patch("uaml.project_memory.lock", side_effect=add_handoff):
+            with self.assertRaises(UamlError) as error:
+                init_project(self.git, self.registry, self.vault_id, "Conflict test")
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(handoff.read_bytes(), manual)
+        self.assertFalse((self.repo / ".uaml/project.yaml").exists())
+        self.assertEqual(list(self.vault.glob("UAML/Projects/*/PROJECT.md")), [])
+        self.assertFalse((self.registry.parent / "transactions").exists())
+
+    def test_init_keeps_vault_identity_bytes_stable_before_publishing(self):
+        identity = self.vault / ".uaml/vault.yaml"
+        modified = identity.read_bytes() + b"\n# Changed while acquiring the Vault lock\n"
+
+        @contextmanager
+        def edit_identity(path):
+            with lock(path):
+                if path.parent == self.vault / ".uaml":
+                    identity.write_bytes(modified)
+                yield
+
+        with patch("uaml.project_memory.lock", side_effect=edit_identity):
+            with self.assertRaises(UamlError) as error:
+                init_project(self.git, self.registry, self.vault_id, "Conflict test")
+        self.assertEqual(error.exception.code, "WRITE_CONFLICT")
+        self.assertEqual(identity.read_bytes(), modified)
+        self.assertFalse((self.repo / ".uaml/project.yaml").exists())
+        self.assertFalse((self.registry.parent / "transactions").exists())
 
     def test_init_never_overwrites_user_memory_or_agent_rules(self):
         for relative in ("AGENTS.md", "CLAUDE.md", "docs/memory/HANDOFF.md"):

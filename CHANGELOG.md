@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：初始化衝突的預先檢查
+
+- project init 在持有 Repo 與 Vault 鎖時，再核對選定 Vault、身份檔原文及全部目標。如果互動期間出現現有工作或 Vault 身份變動，停止在發布 manifest 和反向索引之前。
+
 ### Fixed — 2026-12-01：Knowledge 寫入與授權變更的並行控制
 
 - Knowledge 新增和提案套用先取得 Repo 鎖，再取得 Vault 鎖，與知識替代一致。發布期間，同 checkout 的 trust、checkpoint 與 Fork 等合作操作會回報衝突。
