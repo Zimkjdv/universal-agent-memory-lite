@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -60,6 +61,31 @@ class PermissionTests(Workspace):
         result = permissions.audit(self.registry, inspector)
         self.assertNotIn(secret, visited)
         self.assertFalse(result["complete"])
+
+    def test_registry_directory_is_unverified_and_not_enumerated(self):
+        registry = self.registry.parent / "backups"
+        registry.mkdir()
+        (registry / "unrelated.txt").write_bytes(b"fixture")
+        with patch.object(os, "scandir", side_effect=AssertionError("enumerated registry")):
+            result = permissions.audit(registry, lambda path: {"state": "RESTRICTED", "issues": []})
+        self.assertFalse(result["complete"])
+        self.assertIn({"path": "backups", "state": "UNVERIFIED",
+                       "issues": [{"code": "PRIVATE_LAYOUT_INVALID"}]}, result["entries"])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX named pipes")
+    def test_special_artifact_is_unverified_without_inspection(self):
+        pipe = self.registry.parent / "proposals" / "pipe"
+        pipe.parent.mkdir()
+        os.mkfifo(pipe)
+
+        def inspector(path):
+            self.assertNotEqual(path, pipe)
+            return {"state": "RESTRICTED", "issues": []}
+
+        result = permissions.audit(self.registry, inspector)
+        self.assertFalse(result["complete"])
+        self.assertIn({"path": "proposals/pipe", "state": "UNVERIFIED",
+                       "issues": [{"code": "PRIVATE_LAYOUT_INVALID"}]}, result["entries"])
 
     def test_budget_reports_incomplete(self):
         folder = self.registry.parent / "backups"

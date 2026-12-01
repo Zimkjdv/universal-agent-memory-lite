@@ -132,45 +132,60 @@ def posix_inspect(path):
 
 def audit(registry_path, inspector=None):
     require_private_registry(registry_path)
-    if not registry_path.exists():
-        raise UamlError("REGISTRY_MISSING", "No Registry exists; audit does not create one.")
+    try:
+        registry_path.lstat()
+    except FileNotFoundError as exc:
+        raise UamlError("REGISTRY_MISSING", "No Registry exists; audit does not create one.") from exc
+    except OSError as exc:
+        raise UamlError("READ_FAILED", "Cannot inspect the private Registry.") from exc
     root = registry_path.parent
     if inspector is None:
         try:
             inspector = WindowsAcl().inspect if os.name == "nt" else posix_inspect
         except OSError as exc:
             raise UamlError("ACL_UNAVAILABLE", "Cannot inspect the current security token; no permissions were changed.") from exc
-    targets = [root, registry_path]
+    targets = [(root, True), (registry_path, False)]
     diagnostics, entries = [], []
     for name in PRIVATE_DIRS:
         folder = root / name
-        if folder.exists() or folder.is_symlink():
-            targets.append(folder)
+        if folder == registry_path:
+            continue
+        try:
             info = folder.lstat()
-            if folder.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                continue
-            if not folder.is_dir():
-                diagnostics.append({"code": "PRIVATE_LAYOUT_INVALID", "message": f"Expected private artifact directory: {name}."})
-                continue
-            try:
-                with os.scandir(folder) as stream:
-                    children = list(islice(stream, max(0, MAX_TARGETS - len(targets)) + 1))
-            except OSError:
-                diagnostics.append({"code": "ARTIFACT_ENUMERATION_FAILED", "message": f"Cannot enumerate {name}; audit is incomplete."})
-                continue
-            targets.extend(folder / child.name for child in sorted(children, key=lambda child: child.name))
-            if len(targets) > MAX_TARGETS:
-                diagnostics.append({"code": "AUDIT_LIMIT", "message": "Private artifact audit exceeded 1024 entries; results are incomplete."})
-                break
-    for path in targets[:MAX_TARGETS]:
+        except FileNotFoundError:
+            continue
+        except OSError:
+            diagnostics.append({"code": "ARTIFACT_ENUMERATION_FAILED", "message": f"Cannot inspect {name}; audit is incomplete."})
+            continue
+        targets.append((folder, True))
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            continue
+        if not stat.S_ISDIR(info.st_mode):
+            diagnostics.append({"code": "PRIVATE_LAYOUT_INVALID", "message": f"Expected private artifact directory: {name}."})
+            continue
+        try:
+            with os.scandir(folder) as stream:
+                children = list(islice(stream, max(0, MAX_TARGETS - len(targets)) + 1))
+        except OSError:
+            diagnostics.append({"code": "ARTIFACT_ENUMERATION_FAILED", "message": f"Cannot enumerate {name}; audit is incomplete."})
+            continue
+        targets.extend((folder / child.name, False) for child in sorted(children, key=lambda child: child.name))
+        if len(targets) > MAX_TARGETS:
+            diagnostics.append({"code": "AUDIT_LIMIT", "message": "Private artifact audit exceeded 1024 entries; results are incomplete."})
+            break
+    for path, directory in targets[:MAX_TARGETS]:
         relative = "." if path == root else path.relative_to(root).as_posix()
         try:
             if path != root:
                 inside(root, relative)
             info = path.lstat()
-            if path.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400 or (path != root and path.is_dir() and path.parent != root):
+            if (stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                    or (path.parent != root and not directory and stat.S_ISDIR(info.st_mode))):
                 raise UamlError("AUDIT_LINK_OR_NESTING", "Linked or nested artifact requires manual inspection; it was not traversed.")
-            if path.is_file() and info.st_nlink > 1:
+            expected_type = stat.S_ISDIR if directory else stat.S_ISREG
+            if not expected_type(info.st_mode):
+                raise UamlError("PRIVATE_LAYOUT_INVALID", "Private audit target has an unexpected file type.")
+            if not directory and info.st_nlink != 1:
                 raise UamlError("AUDIT_HARDLINK", "Multiple hard links require manual inspection.")
             result = inspector(path)
             entries.append({"path": relative, **result})
