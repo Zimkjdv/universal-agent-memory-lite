@@ -8,6 +8,10 @@
 
 ### 2026-12-01
 
+- [x] **修正 Vault 註冊與搬遷成功後的文字輸出。**
+  - CLI 依操作類型顯示 Vault 候選副本路徑和選定狀態，解決更新 Registry 後把副本誤當成相似筆記而觸發的 `KeyError: 'id'`。
+  - [x] Binding、知識去重／提案及副本比較共 81 項測試通過。驗收涵蓋文字和 JSON 的首次註冊、加入第二副本、實際搬遷及退出碼，並核對回傳結果與磁碟 Registry 一致。錯誤 Vault ID 會回報 `VAULT_ID_MISMATCH` 且 Registry bytes 相同。相似筆記仍可在文字介面辨識 ID 和分數。
+
 - [x] **第 19 輪・6｜M8：驗證 wheel 宣告的全部入口** · [c75db5e](https://github.com/Zimkjdv/universal-agent-memory-lite/commit/c75db5e5ba0e0a213dddbca22045988c0d7ce80d)
   - 離線安裝前逐一核對 wheel 入口名稱、大小寫及目標與專案宣告，並拒絕額外入口群組或繼承預設值。
   - [x] 驗收：11 項測試通過，實際建置的 wheel 和 sdist 均通過稽核。

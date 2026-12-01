@@ -362,6 +362,14 @@ class ProposalTests(KnowledgeWorkspace):
         preview = subprocess.run(command, capture_output=True)
         self.assertEqual(preview.returncode, 1)
         result = json.loads(preview.stdout.decode("utf-8"))
+        self.assertEqual(result["status"], "KNOWLEDGE_SIMILAR")
+        self.assertTrue(result["candidates"])
+        text_preview = subprocess.run([arg for arg in command if arg != "--json"],
+                                      capture_output=True, encoding="utf-8")
+        self.assertEqual(text_preview.returncode, 1)
+        self.assertEqual(text_preview.stderr, "")
+        for candidate in result["candidates"]:
+            self.assertIn(f"Similar candidate {candidate['id']}: score {candidate['score']}", text_preview.stdout)
         accepted = subprocess.run(command + ["--allow-similar", "--expect-candidates", result["review_hash"]], capture_output=True, check=True)
         self.assertEqual(json.loads(accepted.stdout.decode("utf-8"))["status"], "KNOWLEDGE_ADDED")
 

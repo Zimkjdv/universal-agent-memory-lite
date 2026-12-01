@@ -4,10 +4,7 @@
 
 ## 建議優先順序
 
-先修正會讓使用者誤判操作結果的 CLI 問題，再收集首版欠缺的實機證據。以下是待做工作；已重現的問題與建議的驗收條件分列於各項之下。首版的使用者介面是命令列和 Markdown 接管文件。[產品需求](docs/PRODUCT-REQUIREMENTS.md)
-
-- [ ] **P1　修正 Vault 註冊與搬遷成功後的文字輸出。** 在臨時 Vault 實測，兩個命令均在 Registry 更新後以 `KeyError: 'id'`、exit 1 結束。`registry.register` 回傳的副本含 `candidate_id`、`path`；`cli.render` 把同名的 `candidates` 當成含 `id`、`score` 的相似筆記。現有可用路徑是把全域 `--json` 放在子命令之前。[Registry 回傳資料](src/uaml/registry.py) · [CLI 輸出](src/uaml/cli.py)
-  - [ ] 驗收：從 CLI 以文字和 JSON 各做首次註冊、加入第二副本及搬遷；成功時 exit 0，候選路徑與選定狀態符合磁碟上的 Registry，相似筆記仍顯示 ID 與分數。錯誤 Vault ID 應維持既有 Registry 並回報診斷。
+優先收集首版欠缺的實機接管證據。以下是待做工作及驗收條件。首版的使用者介面是命令列和 Markdown 接管文件。[產品需求](docs/PRODUCT-REQUIREMENTS.md)
 
 - [ ] **P1　完成真實 Agent 接管與第二個 Windows 環境的恢復。** 先排 T02、T03、T08、T15。T01 只有 Windows 10 Codex CLI 搭配受限 fixture 工具的對話證據；原生 shell 曾受 sandbox 阻擋，桌面端、Claude 與 Windows 11 尚待驗證。[驗收實錄](docs/ACCEPTANCE-TESTS.md) · [接管指南](docs/AGENT-GUIDE.md)
   - [ ] 驗收：按下方對應的 T 編號保存環境版本、操作紀錄、來源 hash 與結果。缺少第二環境、Agent 或權限時，標出受阻步驟及受影響的情境。
@@ -33,7 +30,7 @@ Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作
 - [ ] **M1　安全路徑、Git 觀察與 Schema。**
   - [ ] 驗收：整理中文／長路徑、worktree、無 HEAD、損壞格式與不安全路徑案例，核對目標 Windows 環境的結果與降級診斷。
 - [ ] **M2　Registry、可攜 Binding 與 checkout grant。**
-  - [ ] 驗收：在目標環境核對搬遷、多候選、錯 ID、撤權與 Fork 拒讀，包含前述註冊／搬遷的 CLI 回歸。
+  - [ ] 驗收：在目標環境核對搬遷、多候選、錯 ID、撤權與 Fork 拒讀，包含註冊／搬遷的 CLI 回歸。
 - [ ] **M3　並行寫入、checkpoint 與安全復原。**
   - [ ] 驗收：核對並行、中斷、替換失敗及續做的目標內容與備份；保留人工編輯。記錄既有私有目錄的 ACL 處理決策與尚未量測的斷電／裝置故障邊界。現有證據涵蓋程序終止與新建私有資料的權限。
 - [ ] **M4　State、Handoff 與 Git 實況核對。**

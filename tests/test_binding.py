@@ -1,5 +1,8 @@
+import json
 import os
 import shutil
+import subprocess
+import sys
 from contextlib import contextmanager
 from unittest.mock import patch
 from uuid import uuid4
@@ -144,6 +147,54 @@ class BindingTests(Workspace):
         with self.assertRaises(UamlError):
             registry.register(self.registry, self.vault, expected_id=str(uuid4()), select=True)
         self.assertEqual(before, self.registry.read_bytes())
+
+    def test_cli_vault_registration_and_relocation_in_both_output_modes(self):
+        for mode in ("text", "json"):
+            with self.subTest(mode=mode):
+                registry_path = self.base / mode / "registry.json"
+                command = [sys.executable, "-m", "uaml", "--registry", str(registry_path)]
+                if mode == "json":
+                    command.append("--json")
+                command.append("vault")
+                replica = self.base / f"副本 {mode}"
+                moved = self.base / f"搬遷後 {mode}"
+                shutil.copytree(self.vault, replica)
+
+                def check_registration(args, paths, selected_path):
+                    result = subprocess.run(command + args, capture_output=True, encoding="utf-8")
+                    entry = registry.load(registry_path)["vaults"][0]
+                    self.assertEqual({c["path"] for c in entry["candidates"]}, {str(p) for p in paths})
+                    selected_id = entry["selected_candidate_id"]
+                    selected = next((c["path"] for c in entry["candidates"] if c["candidate_id"] == selected_id), None)
+                    self.assertEqual(selected, selected_path)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stderr, "")
+                    if mode == "json":
+                        self.assertEqual(json.loads(result.stdout), {"status": "VAULT_REGISTERED", **entry})
+                    else:
+                        self.assertIn("UAML VAULT_REGISTERED", result.stdout)
+                        self.assertIn(f"Vault ID: {self.vault_id}", result.stdout)
+                        for candidate in entry["candidates"]:
+                            marker = " (selected)" if candidate["candidate_id"] == selected_id else ""
+                            self.assertIn(f"Vault copy {candidate['candidate_id']}: {candidate['path']}{marker}",
+                                          result.stdout.splitlines())
+                        self.assertEqual("Selected Vault copy: none" in result.stdout, selected_id is None)
+
+                check_registration(["register", str(self.vault)], [self.vault], str(self.vault))
+                check_registration(["register", str(replica)], [self.vault, replica], None)
+                replica.rename(moved)
+                check_registration(["relocate", self.vault_id, str(moved)], [self.vault, replica, moved], str(moved))
+
+                before = registry_path.read_bytes()
+                result = subprocess.run(command + ["relocate", str(uuid4()), str(moved)],
+                                        capture_output=True, encoding="utf-8")
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stderr, "")
+                if mode == "json":
+                    self.assertEqual(json.loads(result.stdout)["status"], "VAULT_ID_MISMATCH")
+                else:
+                    self.assertIn("[VAULT_ID_MISMATCH]", result.stdout)
+                self.assertEqual(registry_path.read_bytes(), before)
 
     def test_resolve_and_trust_reject_hardlinked_reverse_index_without_reading_it(self):
         self.bind()

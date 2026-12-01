@@ -293,8 +293,16 @@ def render(value):
         lines.append(f"  project link: {copy['project_link_hash']}; knowledge: {copy['knowledge_hash']}")
     if "replicas" in value:
         lines.append(f"Replicas: {value['replicas']['status']}")
-    for candidate in value.get("candidates", []):
-        lines.append(f"Similar candidate {candidate['id']}: score {candidate['score']}")
+    if value["status"] == "VAULT_REGISTERED":
+        selected_id = value["selected_candidate_id"]
+        for candidate in value["candidates"]:
+            marker = " (selected)" if candidate["candidate_id"] == selected_id else ""
+            lines.append(f"Vault copy {candidate['candidate_id']}: {candidate['path']}{marker}")
+        if selected_id is None:
+            lines.append("Selected Vault copy: none")
+    else:
+        for candidate in value.get("candidates", []):
+            lines.append(f"Similar candidate {candidate['id']}: score {candidate['score']}")
     if "untrusted_diff" in value:
         lines.append("Historical, untrusted diff for review:\n" + value["untrusted_diff"])
         if value["diff_truncated"]:
