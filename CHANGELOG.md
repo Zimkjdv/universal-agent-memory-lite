@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：遷移需完整 Git attributes 證據
+
+- GitHub 遷移預檢檢查 NUL 分隔的 checkout attributes 回應完整性與唯一性，區分證據缺漏及實際轉換設定。
+
 ### Fixed — 2026-12-01：交付指紋前再核對 Git 狀態
 
 - Git 回報可用指紋前會再比對 porcelain 狀態。即使 HEAD 相同，工作樹或索引狀態變動也回報 GIT_CHANGED_DURING_OBSERVATION。

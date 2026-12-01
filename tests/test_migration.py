@@ -250,6 +250,31 @@ class MigrationTests(Workspace):
         report = migration.check(new_git, self.registry, "local")
         self.assertIn("EXTERNAL_GIT_DIRECTORY", {d["code"] for d in report["diagnostics"]})
 
+    def test_preflight_requires_a_full_unique_checkout_attribute_inventory(self):
+        self.committed_source()
+        original_run = self.git.run
+
+        def omit_all(raw):
+            return b""
+
+        def truncate_value(raw):
+            return raw[:-2]
+
+        def duplicate_path_attribute(raw):
+            fields = raw.removesuffix(b"\0").split(b"\0")
+            return b"\0".join([*fields[:3], *fields[:3], *fields[6:], b""])
+
+        for change in (omit_all, truncate_value, duplicate_path_attribute):
+            def altered(*args, **kwargs):
+                raw = original_run(*args, **kwargs)
+                return change(raw) if args[0] == "check-attr" else raw
+
+            with self.subTest(change=change.__name__), patch.object(self.git, "run", side_effect=altered):
+                report = migration.check(self.git, self.registry, "github")
+                self.assertEqual(report["status"], "MIGRATION_REVIEW_REQUIRED")
+                self.assertIn({"area": "checkout_attributes", "status": "REVIEW"}, report["checks"])
+                self.assertIn("CHECKOUT_ATTRIBUTES_UNVERIFIED", {d["code"] for d in report["diagnostics"]})
+
     def test_local_attribute_override_cannot_silently_reenable_transform(self):
         self.committed_source()
         (self.repo / ".git/info/attributes").write_text(".uaml/project.yaml text eol=crlf\n", encoding="utf-8")

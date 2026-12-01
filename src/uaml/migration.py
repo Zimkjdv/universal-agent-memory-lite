@@ -77,6 +77,23 @@ def pending_checkpoints(registry_path, git, project_id):
     return sorted(pending)
 
 
+def checkout_attribute_issue(git, memory_paths):
+    allowed = {"text": (b"unset",), "filter": (b"unspecified", b"unset"),
+               "working-tree-encoding": (b"unspecified", b"unset")}
+    expected = {(path.encode("utf-8"), attr.encode("ascii")): values
+                for path in memory_paths for attr, values in allowed.items()}
+    raw = git.run("check-attr", "-z", *allowed, "--", *memory_paths)
+    fields = raw.removesuffix(b"\0").split(b"\0")
+    if not raw.endswith(b"\0") or len(fields) != 3 * len(expected):
+        return ("CHECKOUT_ATTRIBUTES_UNVERIFIED", "Git did not provide complete checkout attribute evidence for the memory paths.")
+    rows = list(zip(fields[::3], fields[1::3], fields[2::3], strict=True))
+    if {(path, attr) for path, attr, _ in rows} != expected.keys():
+        return ("CHECKOUT_ATTRIBUTES_UNVERIFIED", "Git did not provide unique checkout attributes for the expected memory paths.")
+    if any(value not in expected[path, attr] for path, attr, value in rows):
+        return ("CHECKOUT_TRANSFORM", "Local attributes still enable conversion/filter/encoding for memory; inspect overrides before moving.")
+    return None
+
+
 def check(git, registry_path, mode, include_knowledge=False):
     if mode not in ("github", "local"):
         raise UamlError("COMMAND_INVALID", "Migration mode must be github or local.")
@@ -139,10 +156,8 @@ def check(git, registry_path, mode, include_knowledge=False):
             committed = git.run("show", f"{head}:{relative}", optional=True) if head else None
             record(relative + "_rules", committed is not None and committed.replace(b"\r\n", b"\n") == payload,
                    "BYTE_RULES_UNVERIFIED", "Commit the reviewed UAML per-directory -text rules, or manually review existing custom attributes; byte hashes must survive checkout conversion.")
-        attributes = git.run("check-attr", "-z", "text", "filter", "working-tree-encoding", "--", *memory_paths).decode("utf-8", errors="replace").split("\0")
-        safe = all((attributes[i + 1] == "text" and attributes[i + 2] == "unset") or
-                   (attributes[i + 1] != "text" and attributes[i + 2] in ("unspecified", "unset")) for i in range(0, len(attributes) - 1, 3))
-        record("checkout_attributes", safe, "CHECKOUT_TRANSFORM", "Local attributes still enable conversion/filter/encoding for memory; inspect overrides before moving.")
+        issue = checkout_attribute_issue(git, memory_paths)
+        record("checkout_attributes", issue is None, *(issue or ("", "")))
         record("local_tracking_ref", bool(head and tracking_tip and tracking_tip.strip() == head.encode("ascii")), "PUSH_EVIDENCE_MISSING",
                "No matching local upstream evidence; review/push intended commits. This check never contacts the remote server.")
     try:
