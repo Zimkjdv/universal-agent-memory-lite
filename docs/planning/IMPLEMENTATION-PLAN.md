@@ -34,7 +34,7 @@ tests/security/
 tests/acceptance/
 ```
 
-模組責任見 [架構](ARCHITECTURE.md)。避免一開始引入 web server、資料庫、插件框架或供應商 SDK。
+模組責任見 [架構](../design/ARCHITECTURE.md)。避免一開始引入 web server、資料庫、插件框架或供應商 SDK。
 
 ## 命令介面草案
 
@@ -64,11 +64,11 @@ uaml knowledge supersede --transaction <id> [--apply --expect-plan <hash>]
 uaml repair
 ```
 
-目前已實作 doctor、resolve、recover、validate、checkpoint、vault register/relocate/compare/select、project init/trust/fork、vault init、repair 預覽／補完及 knowledge add/get/search/propose/apply。doctor/resolve/recover/validate、vault compare 和 repair 預覽唯讀；repair/fork apply 必須核對 plan_hash。vault select 需 comparison_hash，僅更新本機權威選擇。Knowledge 子樹需明確 read/write grant；propose 僅寫本機提案，apply 才修改 Vault。操作見 [INSTALL](../INSTALL.md)。
+目前已實作 doctor、resolve、recover、validate、checkpoint、vault register/relocate/compare/select、project init/trust/fork、vault init、repair 預覽／補完及 knowledge add/get/search/propose/apply。doctor/resolve/recover/validate、vault compare 和 repair 預覽唯讀；repair/fork apply 必須核對 plan_hash。vault select 需 comparison_hash，僅更新本機權威選擇。Knowledge 子樹需明確 read/write grant；propose 僅寫本機提案，apply 才修改 Vault。操作見 [INSTALL](../guides/INSTALL.md)。
 
 ## 開發順序
 
-依 [Roadmap](../ROADMAP.MD) 的 M0–M8。先契約、路徑/Git、Binding/Registry，再安全儲存，之後 State/Handoff、知識與適配。安全寫入不能留到最後才補。每個出口依對應測試證據判定，不以檔案數或實作宣告當成完成。
+依 [Roadmap](ROADMAP.md) 的 M0–M8。先契約、路徑/Git、Binding/Registry，再安全儲存，之後 State/Handoff、知識與適配。安全寫入不能留到最後才補。每個出口依對應測試證據判定，不以檔案數或實作宣告當成完成。
 
 ## 測試策略
 
@@ -93,8 +93,8 @@ uaml repair
 
 ## 文件與發布清單
 
-2026-10-29 新增 scripts/verify_distribution.py 與 Windows／Ubuntu × Python 3.11／3.12 CI。dev extra 準備建置工具，build 從 sdist 產生 wheel；驗證在全新 venv 以本地 wheelhouse 離線安裝，再執行同一 suite 與示範，避免 editable 路徑遮蔽漏檔。runtime 依賴仍只有 PyYAML；建置／CI 結果及正式發布閘門見 [發布檢查](RELEASE-CHECKLIST.md)。
+2026-10-29 新增 scripts/verify_distribution.py 與 Windows／Ubuntu × Python 3.11／3.12 CI。dev extra 準備建置工具，build 從 sdist 產生 wheel；驗證在全新 venv 以本地 wheelhouse 離線安裝，再執行同一 suite 與示範，避免 editable 路徑遮蔽漏檔。runtime 依賴仍只有 PyYAML；建置／CI 結果及正式發布閘門見 [發布檢查](../verification/RELEASE-CHECKLIST.md)。
 
 實作後補 INSTALL.md、Windows Codex／Claude 使用指南、Binding 操作、跨機遷移、新對話接管、安全隱私、故障排除、授權與發布檢查。只有功能與驗收完成後才發布 v0.1.0；本次 Unreleased 文件提交不是 release/tag。
 
-主要風險與預防見 [安全文件](SECURITY-AND-RISKS.md)，重大選擇見 [待決策事項](DECISIONS.md)。
+主要風險與預防見 [安全文件](../design/SECURITY-AND-RISKS.md)，重大選擇見 [待決策事項](DECISIONS.md)。

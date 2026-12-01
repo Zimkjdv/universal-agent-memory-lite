@@ -4,7 +4,7 @@
 
 ## 雛形測試範圍
 
-測試命令見 [INSTALL](../INSTALL.md)。tests/test_binding.py 覆蓋 Binding／Fork／搬遷；test_formats.py 覆蓋安全解析及 Windows junction；test_recovery.py 覆蓋保存、過時／未提交內容、中斷與不可信文字；test_git_and_storage.py 覆蓋 CLI、worktree、鎖及備份。讀取拒絕為故障注入，不能冒充完整 Windows ACL 驗收。
+測試命令見 [INSTALL](../guides/INSTALL.md)。tests/test_binding.py 覆蓋 Binding／Fork／搬遷；test_formats.py 覆蓋安全解析及 Windows junction；test_recovery.py 覆蓋保存、過時／未提交內容、中斷與不可信文字；test_git_and_storage.py 覆蓋 CLI、worktree、鎖及備份。讀取拒絕為故障注入，不能冒充完整 Windows ACL 驗收。
 
 T01 已有真實 Codex CLI 搭配隔離 fixture 工具的對話證據，Windows 原生 shell sandbox 與桌面端仍待確認。T02／T03 尚待真實雙向交接與第二環境驗收。Knowledge 新增／讀取／修訂／檢索、基本去重與 checkpoint 補完已有程式層證據。
 

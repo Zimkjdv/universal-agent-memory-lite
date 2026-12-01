@@ -1,6 +1,6 @@
 # 雛形安裝與操作
 
-目前是 `0.1.0.dev0` 開發雛形，首版目標為 v0.1.0。以下步驟使用隔離測試資料。GitHub Clone 已於全新 Windows 11 虛擬機驗收，雙向 Agent 接管暫緩。[實機驗收狀態](README.md#已驗證的接管與遷移情境)
+目前是 `0.1.0.dev0` 開發雛形，首版目標為 v0.1.0。以下步驟使用隔離測試資料。GitHub Clone 已於全新 Windows 11 虛擬機驗收，雙向 Agent 接管暫緩。[實機驗收狀態](../../README.md#已驗證的接管與遷移情境)
 
 ## Windows 本地安裝
 
@@ -74,7 +74,7 @@ recover／compact／validate／migration 共用 HEAD 證據：保存前 HEAD 不
 
 ## 給 Agent 的有界恢復摘要
 
-Codex／Claude 的獨立入口與明確 --native 預覽／套用流程見 [接管指南](docs/AGENT-GUIDE.md)。原生套用會追加 AGENTS.md／CLAUDE.md 引用，先保存私人原文備份；預設手動入口不改既有規範。真實新對話載入仍需實測。
+Codex／Claude 的獨立入口與明確 --native 預覽／套用流程見 [接管指南](AGENT-GUIDE.md)。原生套用會追加 AGENTS.md／CLAUDE.md 引用，先保存私人原文備份；預設手動入口不改既有規範。真實新對話載入仍需實測。
 
 ```powershell
 & $uamlPath --repo $repoPath --registry $registryPath --json recover --compact
@@ -102,7 +102,7 @@ Knowledge 的 add、apply 及 supersede 套用依序鎖定 Repo、Vault 和 Regi
 
 Knowledge 根目錄及其 Vault 內父目錄必須為一般目錄。即使 junction／symlink 的目的地仍在同一 Vault，工具也會回報 UNSAFE_PATH。請先核對實際位置與目錄配置，再重新執行。 筆記須為單一連結的一般檔案。單篇 get 或比對同一 ID 的 add 遇到連結檔案時會回報 UNSAFE_PATH，搜尋則回報 DEGRADED 並略過該項。
 
-複製 [知識範本](examples/knowledge-template.md)，替換 UUID、source_project_ids（目前 .uaml/project.yaml 的 project.id）、時間、環境與內容，然後：
+複製 [知識範本](../../examples/knowledge-template.md)，替換 UUID、source_project_ids（目前 .uaml/project.yaml 的 project.id）、時間、環境與內容，然後：
 
 ```powershell
 & $uamlPath --repo $repoPath --registry $registryPath knowledge add 'D:\Test\my-note.md'
@@ -235,7 +235,7 @@ journal 已完成但仍有標記時，使用相同的 repair 流程核對三檔�
 
 --knowledge 必須有 read/write grant，否則回報拒絕，不擴權。檢查範圍限 Knowledge 子樹與本專案反向索引，檢查引用、supersession 正反關係及循環。掃描不完整時不宣稱關聯有效。VALIDATED exit 0；VALIDATION_ISSUES exit 1。有效格式不是對歷史敘述或技術解法正確性的認證。
 
-適配入口以 `adapter --agent codex/claude-code/all` 預覽，再加 --apply --expect-plan 套用；命令中的斜線表示三個選項擇一。操作與啟用方式見 [Codex／Claude 接管指南](docs/AGENT-GUIDE.md)。建立入口不代表已設定原生自動載入。
+適配入口以 `adapter --agent codex/claude-code/all` 預覽，再加 --apply --expect-plan 套用；命令中的斜線表示三個選項擇一。操作與啟用方式見 [Codex／Claude 接管指南](AGENT-GUIDE.md)。建立入口不代表已設定原生自動載入。
 
 ## 本機 Registry 權限稽核
 
@@ -263,7 +263,7 @@ PERMISSIONS_RESTRICTED exit 0 只表示本次範圍內未發現額外授權；PE
 
 ## 移機預檢
 
-移機前使用 `migration check --mode github` 或 `--mode local`；GitHub Clone 模式另需檢查 Git 換行／filter 轉換，`migration rules` 提供可預覽、明確套用的四檔 -text 規則。兩種模式、保存／提交順序、新機 register／trust 與待完成交易限制見 [跨電腦遷移指南](docs/MIGRATION-GUIDE.md)。預檢不代表真實遷移已完成。
+移機前使用 `migration check --mode github` 或 `--mode local`；GitHub Clone 模式另需檢查 Git 換行／filter 轉換，`migration rules` 提供可預覽、明確套用的四檔 -text 規則。兩種模式、保存／提交順序、新機 register／trust 與待完成交易限制見 [跨電腦遷移指南](MIGRATION-GUIDE.md)。預檢不代表真實遷移已完成。
 
 ## 開發驗證
 
@@ -271,9 +271,9 @@ PERMISSIONS_RESTRICTED exit 0 只表示本次範圍內未發現額外授權；PE
 .\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
 ```
 
-使用標準函式庫 unittest，測試建立臨時 Repo／Vault；沒有 pytest、MCP、QMD 或背景服務依賴。正式十六項驗收的進度與尚未驗證部分見 [驗收計畫](docs/ACCEPTANCE-TESTS.md)。
+使用標準函式庫 unittest，測試建立臨時 Repo／Vault；沒有 pytest、MCP、QMD 或背景服務依賴。正式十六項驗收的進度與尚未驗證部分見 [驗收計畫](../verification/ACCEPTANCE-TESTS.md)。
 
-需要建置套件時，安裝可選 dev extra 並依 [建置檢查](docs/RELEASE-CHECKLIST.md) 執行 build 與 verify_distribution.py。驗證器會在另一個臨時 venv 離線安裝 wheel，再執行同一完整 suite；一般 runtime 不依賴 build／setuptools。CI 使用此流程，避免只測到 editable checkout。
+需要建置套件時，安裝可選 dev extra 並依 [建置檢查](../verification/RELEASE-CHECKLIST.md) 執行 build 與 verify_distribution.py。驗證器會在另一個臨時 venv 離線安裝 wheel，再執行同一完整 suite；一般 runtime 不依賴 build／setuptools。CI 使用此流程，避免只測到 editable checkout。
 
 ## 獨立 Fork 身份
 

@@ -72,7 +72,7 @@ def serve_in_background():
         from uaml.paths import registry_location
         from uaml.web import serve
     except ModuleNotFoundError as exc:
-        print(f"{exc}. Install UAML in the project .venv. See INSTALL.md.", file=sys.stderr)
+        print(f"{exc}. Install UAML in the project .venv. See docs/guides/INSTALL.md.", file=sys.stderr)
         return 1
 
     with stop_event(create=True) as handle:

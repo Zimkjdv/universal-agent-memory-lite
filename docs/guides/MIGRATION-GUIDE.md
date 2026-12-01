@@ -1,6 +1,6 @@
 # 跨電腦與本地資料夾遷移
 
-UAML 重新定位已保存的 Repository／Vault；它不複製資料、不自動授權新 checkout、不還原未保存的對話或完整執行環境。GitHub Clone 流程已在獨立的 Windows 11 虛擬機驗證。[T03 實測](ACCEPTANCE-TESTS.md#t03-github-clone-與-windows-11-恢復2026-12-01)
+UAML 重新定位已保存的 Repository／Vault；它不複製資料、不自動授權新 checkout、不還原未保存的對話或完整執行環境。GitHub Clone 流程已在獨立的 Windows 11 虛擬機驗證。[T03 實測](../verification/ACCEPTANCE-TESTS.md#t03-github-clone-與-windows-11-恢復2026-12-01)
 
 ## 先檢查來源
 
@@ -40,7 +40,7 @@ uaml --repo . migration rules --apply --expect-plan '<plan-hash>'
 
 1. 在來源完成預檢、保存及明確授權的 commit／push，確認正確分支與 Commit。
 2. 在新電腦 Clone 該 Repository，另行取得正確且同步完成的 Vault。Vault ID 保留，名稱與路徑可改。
-3. 安裝 UAML 到新電腦的隔離環境，參見 [INSTALL](../INSTALL.md)。不複製舊電腦的 checkout grants 作為授權。
+3. 安裝 UAML 到新電腦的隔離環境，參見 [INSTALL](INSTALL.md)。不複製舊電腦的 checkout grants 作為授權。
 4. 只需一次提供該電腦的新 Vault 路徑：
 
 ```powershell
@@ -64,8 +64,8 @@ linked worktree 的 .git 可能指向外部 Git 目錄；單獨複製該資料�
 
 ## 缺失、搬遷與衝突
 
-Vault 找不到時，以 register／relocate 重新定位原 ID；不建立空白替代 Vault。多副本分歧先 compare／select 審查，流程見 [Binding Resolver](BINDING-RESOLVER.md)。獨立 Fork 使用 project fork，不能把複製的 ID 當私人記憶授權。
+Vault 找不到時，以 register／relocate 重新定位原 ID；不建立空白替代 Vault。多副本分歧先 compare／select 審查，流程見 [Binding Resolver](../design/BINDING-RESOLVER.md)。獨立 Fork 使用 project fork，不能把複製的 ID 當私人記憶授權。
 
 pending checkpoint 或知識替代交易應在來源完成後才搬遷。私有 journal、before/after payload、備份不屬公開 Git 中繼資料；目的地若只有 pending Vault 而沒有原私有計畫，需人工核對來源與備份，不能直接刪標記冒充修復。普通新機恢復不要求攜帶舊 Registry；尚未完成的交易則不能靠穩定 ID 憑空還原。
 
-本機測試涵蓋 bare remote、core.autocrlf=true Clone 與完整複製。T03 另從 GitHub Clone 已推送的合成快照，在乾淨 Windows 11 環境以新 Registry 和不同 Vault 路徑完成恢復。Agent 對話的驗收進度見[正式驗收計畫](ACCEPTANCE-TESTS.md)。
+本機測試涵蓋 bare remote、core.autocrlf=true Clone 與完整複製。T03 另從 GitHub Clone 已推送的合成快照，在乾淨 Windows 11 環境以新 Registry 和不同 Vault 路徑完成恢復。Agent 對話的驗收進度見[正式驗收計畫](../verification/ACCEPTANCE-TESTS.md)。

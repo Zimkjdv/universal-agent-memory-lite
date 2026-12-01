@@ -61,7 +61,7 @@ MVP 必須涵蓋全部 FR，不可將 Binding 當成未來附加功能。
 
 非目標：完整聊天封存、未落盤內容恢復、雲端記憶、向量資料庫、本地模型、強制 QMD／MCP／Hooks、全 Vault 整理、背景服務、自動近似合併、Vault 同步／CRDT、GUI、自動修改全域 Agent 設定。
 
-另提供選用的[本機 Web UI](../guide.md)，沿用既有 CLI 操作、資料格式與授權規則。MVP 驗收仍依各項功能需求及正式測試執行。
+另提供選用的[本機 Web UI](../guides/WEB-UI.md)，沿用既有 CLI 操作、資料格式與授權規則。MVP 驗收仍依各項功能需求及正式測試執行。
 
 ## 邊界與尚待批准事項
 
@@ -69,4 +69,4 @@ MVP 必須涵蓋全部 FR，不可將 Binding 當成未來附加功能。
 - 離線 ahead／behind 以本機 tracking refs 為準，遠端即時狀態可能未知。
 - Registry 可避免重複輸入路徑；每次新對話自動觸發仍依賴 Agent 配置。
 - 原始碼技術可行性不等於 UAML 已完成驗收。
-- 技術與政策提案見 [決策清單](DECISIONS.md)，驗收見 [正式測試](ACCEPTANCE-TESTS.md)。
+- 技術與政策提案見 [決策清單](DECISIONS.md)，驗收見 [正式測試](../verification/ACCEPTANCE-TESTS.md)。

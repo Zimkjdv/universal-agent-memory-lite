@@ -91,7 +91,7 @@ Vault 不可用時，Repository 內記憶仍可唯讀使用，但報告明示「
 
 `replicas.select(..., expected_comparison, include_knowledge=False)` 在 Registry 鎖內重新比較；精確 hash 相符且目標有有效索引才保存本專案的 authority 決策。REPLICA_AUTHORITY_CONFIRMED 表示已確認當前分歧，並非已合併。內容或候選集合改變需重審；普通索引確認不能用於知識分歧。不可讀／損壞／身份不符的候選回報 REPLICA_UNVERIFIED，不能直接略過。
 
-選定候選仍是該 Vault 的本機選擇；分歧確認依 project_id＋project_memory_id 隔離，其他共用專案需各自確認。沒有自動同步、刪副本、比較私人其他區域、跨機分散式鎖或背景掃描。操作步驟見 [INSTALL](../INSTALL.md)。
+選定候選仍是該 Vault 的本機選擇；分歧確認依 project_id＋project_memory_id 隔離，其他共用專案需各自確認。沒有自動同步、刪副本、比較私人其他區域、跨機分散式鎖或背景掃描。操作步驟見 [INSTALL](../guides/INSTALL.md)。
 
 ## 跨機流程
 

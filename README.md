@@ -44,21 +44,20 @@ Local-first 指 UAML 的儲存、解析與搜尋在本機進行；雲端 Agent �
 
 ## 專案檔案架構
 
-以下列出 UAML 原始碼庫的主要路徑。`project init` 在使用者專案建立的 `.uaml/project.yaml` 與 `docs/memory/`，以及 Vault 內的資料配置，另見[使用者資料結構](docs/ARCHITECTURE.md#建議使用者資料結構)。
+以下列出 UAML 原始碼庫的主要路徑。`project init` 在使用者專案建立的 `.uaml/project.yaml` 與 `docs/memory/`，以及 Vault 內的資料配置，另見[使用者資料結構](docs/design/ARCHITECTURE.md#建議使用者資料結構)。
 
 ```text
 .
 ├── README.md                    專案概覽與文件入口
-├── INSTALL.md                   安裝、CLI 試用與命令說明
-├── guide.md                     Web UI 操作指南
-├── start.bat                    Windows 背景啟動 Web UI
-├── stop.bat                     Windows 停止背景 Web UI
-├── ROADMAP.MD                   里程碑、待辦與發布條件
 ├── CHANGELOG.md                 已完成的變更
 ├── AGENTS.md                    Agent 在此專案的工作規則
 ├── REQUIREMENTS.md              需求有歧義時使用的釐清程序
 ├── AGENTS-MAINTENANCE.md        工作規則的維護方式
-├── docs/                        產品規格、設計、操作指南與驗收紀錄
+├── docs/                        專案文件
+│   ├── guides/                  安裝、Web UI、Agent 接管與遷移指南
+│   ├── design/                  架構、資料格式、綁定、安全與研究
+│   ├── planning/                Roadmap、產品需求、決策與實作計畫
+│   └── verification/            正式驗收紀錄與發布檢查
 ├── src/uaml/                    Python 套件（下列為主要入口）
 │   ├── cli.py                   uaml 命令入口
 │   ├── __main__.py              python -m uaml 入口
@@ -69,8 +68,9 @@ Local-first 指 UAML 的儲存、解析與搜尋在本機進行；雲端 Agent �
 ├── examples/                    可執行的 demo.py 與知識筆記範本
 ├── prompts/                     程式碼審查與清理用提示詞
 ├── scripts/                     啟動與發布工具
-│   ├── web_ui.py                Windows Web UI 背景服務管理
-│   └── verify_distribution.py  驗證發行檔內容與離線安裝
+│   ├── verify_distribution.py   驗證發行檔內容與離線安裝
+│   ├── web_ui.py                 Windows Web UI 背景服務管理
+│   └── windows/                  start.bat 與 stop.bat
 ├── .github/workflows/ci.yml     持續整合流程
 ├── pyproject.toml               套件資訊、依賴與 CLI 入口設定
 ├── MANIFEST.in                  原始碼發行檔（sdist）收錄規則
@@ -83,12 +83,12 @@ Local-first 指 UAML 的儲存、解析與搜尋在本機進行；雲端 Agent �
 
 | 想做什麼 | 從哪裡開始 |
 | --- | --- |
-| 安裝並試用 | 依[安裝指南](INSTALL.md)跑第一次示範，或依 [Web UI 指南](guide.md)從瀏覽器操作。 |
-| 交接工作或換電腦 | 新對話接手看 [Codex／Claude 接管指南](docs/AGENT-GUIDE.md)；換機、Clone 或複製本地資料夾看[遷移指南](docs/MIGRATION-GUIDE.md)。 |
-| 確認產品範圍與進度 | [產品需求](docs/PRODUCT-REQUIREMENTS.md)定義功能與驗收目標，[Roadmap](ROADMAP.MD)追蹤剩餘工作，[Changelog](CHANGELOG.md)記錄已完成的變更。 |
-| 理解設計與資料 | 從[架構](docs/ARCHITECTURE.md)掌握 Repository、Vault 與 Registry 的分工，再查[資料格式](docs/DATA-SCHEMAS.md)、[綁定解析流程](docs/BINDING-RESOLVER.md)或[安全與風險](docs/SECURITY-AND-RISKS.md)。 |
-| 追溯設計或參與開發 | [研究報告](docs/RESEARCH.md)整理上游能力，[決策紀錄](docs/DECISIONS.md)區分已確認與待定事項，[實作計畫](docs/IMPLEMENTATION-PLAN.md)列出開發順序與測試策略。 |
-| 驗收或準備發布 | [驗收計畫與紀錄](docs/ACCEPTANCE-TESTS.md)列出 16 項情境及證據；[發布檢查表](docs/RELEASE-CHECKLIST.md)涵蓋建置、CI 與離線安裝。 |
+| 安裝並試用 | 依[安裝指南](docs/guides/INSTALL.md)跑第一次示範，或依 [Web UI 指南](docs/guides/WEB-UI.md)從瀏覽器操作。 |
+| 交接工作或換電腦 | 新對話接手看 [Codex／Claude 接管指南](docs/guides/AGENT-GUIDE.md)；換機、Clone 或複製本地資料夾看[遷移指南](docs/guides/MIGRATION-GUIDE.md)。 |
+| 確認產品範圍與進度 | [產品需求](docs/planning/PRODUCT-REQUIREMENTS.md)定義功能與驗收目標，[Roadmap](docs/planning/ROADMAP.md)追蹤剩餘工作，[Changelog](CHANGELOG.md)記錄已完成的變更。 |
+| 理解設計與資料 | 從[架構](docs/design/ARCHITECTURE.md)掌握 Repository、Vault 與 Registry 的分工，再查[資料格式](docs/design/DATA-SCHEMAS.md)、[綁定解析流程](docs/design/BINDING-RESOLVER.md)或[安全與風險](docs/design/SECURITY-AND-RISKS.md)。 |
+| 追溯設計或參與開發 | [研究報告](docs/design/RESEARCH.md)整理上游能力，[決策紀錄](docs/planning/DECISIONS.md)區分已確認與待定事項，[實作計畫](docs/planning/IMPLEMENTATION-PLAN.md)列出開發順序與測試策略。 |
+| 驗收或準備發布 | [驗收計畫與紀錄](docs/verification/ACCEPTANCE-TESTS.md)列出 16 項情境及證據；[發布檢查表](docs/verification/RELEASE-CHECKLIST.md)涵蓋建置、CI 與離線安裝。 |
 | 以 Agent 維護此專案 | 從[專案工作規則](AGENTS.md)開始；遇到需求歧義時使用[需求釐清程序](REQUIREMENTS.md)，調整長期規則時參考[規則維護指南](AGENTS-MAINTENANCE.md)。 |
 
 ## 安裝與使用狀態
@@ -101,12 +101,12 @@ python -m venv .venv
 
 示範使用臨時 Repository、Vault 與 Registry。要在自己的測試專案試用，可依序執行下列步驟。
 
-1. 在 Windows 安裝 Python 3.11 以上與 Git，將 UAML 安裝到專案的虛擬環境。[Windows 安裝](INSTALL.md#windows-本地安裝)
-2. 用 `vault init`、`vault register`、`project init` 建立綁定，審閱 Manifest 和 Vault 反向索引後，用 `project trust` 核准目前 checkout。[初始化與授權](INSTALL.md#手動試用流程)
-3. 更新 State／Handoff 的正文，以 `checkpoint` 保存，再以 `recover` 或 `recover --compact` 讀回。[保存與恢復](INSTALL.md#保存與恢復)
-4. `project trust --knowledge none` 保留反向專案索引的讀取授權並關閉 Knowledge 存取。`project untrust` 撤銷目前 checkout 的索引及 Knowledge 授權，本地 Repository 已保存的記憶仍可讀取。[撤銷授權](INSTALL.md#撤銷授權)
+1. 在 Windows 安裝 Python 3.11 以上與 Git，將 UAML 安裝到專案的虛擬環境。[Windows 安裝](docs/guides/INSTALL.md#windows-本地安裝)
+2. 用 `vault init`、`vault register`、`project init` 建立綁定，審閱 Manifest 和 Vault 反向索引後，用 `project trust` 核准目前 checkout。[初始化與授權](docs/guides/INSTALL.md#手動試用流程)
+3. 更新 State／Handoff 的正文，以 `checkpoint` 保存，再以 `recover` 或 `recover --compact` 讀回。[保存與恢復](docs/guides/INSTALL.md#保存與恢復)
+4. `project trust --knowledge none` 保留反向專案索引的讀取授權並關閉 Knowledge 存取。`project untrust` 撤銷目前 checkout 的索引及 Knowledge 授權，本地 Repository 已保存的記憶仍可讀取。[撤銷授權](docs/guides/INSTALL.md#撤銷授權)
 
-Windows 安裝完成後，雙擊 `start.bat` 即可在背景啟動 Web UI 並開啟瀏覽器，雙擊 `stop.bat` 停止。也可用 `uaml --repo . web` 指定 checkout，使用自訂 Registry 時把 `--registry` 放在 `web` 前面。[Web UI 使用指南](guide.md)
+Windows 安裝完成後，從 `scripts/windows/` 雙擊 `start.bat` 即可在背景啟動 Web UI 並開啟瀏覽器，雙擊 `stop.bat` 停止。也可用 `uaml --repo . web` 指定 checkout，使用自訂 Registry 時把 `--registry` 放在 `web` 前面。[Web UI 使用指南](docs/guides/WEB-UI.md)
 
 `uaml --help` 列出所有命令群組，包括 `vault`、`project`、`knowledge`、`registry`、`migration`、`adapter`、`doctor`、`resolve`、`validate`、`checkpoint`、`recover`、`repair`、`web`。唯讀 `validate --knowledge` 可檢查已授權的知識關聯。Repair 與 Fork 的套用需要預覽產生的 `plan_hash`。
 
@@ -126,7 +126,7 @@ Windows 安裝完成後，雙擊 `start.bat` 即可在背景啟動 Web UI 並開
 
 恢復以 head_evidence 說明保存前 Commit 與目前 HEAD 的關係；只含指定 UAML 記憶／入口檔案或空提交的祖先歷史不誤報過時。程式碼曾改動再還原、分岔、缺失或超限仍要求審查，Git／實際檔案與完整性檢查不省略。
 
-`adapter --agent all` 預覽 Codex／Claude 的獨立手動入口，`--apply --expect-plan` 建立兩者共用的流程與入口文件。[接管指南](docs/AGENT-GUIDE.md)
+`adapter --agent all` 預覽 Codex／Claude 的獨立手動入口，`--apply --expect-plan` 建立兩者共用的流程與入口文件。[接管指南](docs/guides/AGENT-GUIDE.md)
 
 `registry audit` 唯讀檢查本機 Registry／已知私有 artifacts 的授權風險，不讀正文、不改 ACL；未知或不完整檢查明示。這是權限稽核，完整安全化仍需作業系統設定與驗收。
 
@@ -136,9 +136,9 @@ Windows 安裝完成後，雙擊 `start.bat` 即可在背景啟動 Web UI 並開
 
 | 情境 | 驗收範圍 |
 | --- | --- |
-| Windows 10 上的 Codex CLI | 兩次獨立的新對話透過限於合成資料的本機工具保存、恢復同一快照。Windows 原生 shell 路徑受沙箱限制，桌面端與 Windows 11 的新對話驗收待補。[T01 紀錄](docs/ACCEPTANCE-TESTS.md#t01-真實-codex-cli-新對話2026-11-14) |
-| Windows 10 到 Windows 11 ARM64 | 全新虛擬機從 GitHub Clone、重新註冊 Vault 並核准 checkout，成功恢復及核對雜湊。[T03 紀錄](docs/ACCEPTANCE-TESTS.md#t03-github-clone-與-windows-11-恢復2026-12-01) |
-| Codex → Claude Code → Codex | 雙向接管本輪暫緩。[T02 狀態](docs/ACCEPTANCE-TESTS.md#t02-暫緩) |
+| Windows 10 上的 Codex CLI | 兩次獨立的新對話透過限於合成資料的本機工具保存、恢復同一快照。Windows 原生 shell 路徑受沙箱限制，桌面端與 Windows 11 的新對話驗收待補。[T01 紀錄](docs/verification/ACCEPTANCE-TESTS.md#t01-真實-codex-cli-新對話2026-11-14) |
+| Windows 10 到 Windows 11 ARM64 | 全新虛擬機從 GitHub Clone、重新註冊 Vault 並核准 checkout，成功恢復及核對雜湊。[T03 紀錄](docs/verification/ACCEPTANCE-TESTS.md#t03-github-clone-與-windows-11-恢復2026-12-01) |
+| Codex → Claude Code → Codex | 雙向接管本輪暫緩。[T02 狀態](docs/verification/ACCEPTANCE-TESTS.md#t02-暫緩) |
 
 ## 授權與研究來源
 

@@ -6,11 +6,11 @@ UAML Web UI 為單一 Git checkout 提供瀏覽器操作介面，沿用 CLI 的 
 
 ### Windows 批次檔
 
-先將 UAML 安裝到這份專案的 `.venv`。[Windows 安裝](INSTALL.md#windows-本地安裝)
+先將 UAML 安裝到這份專案的 `.venv`，再從專案根目錄開啟 `scripts/windows/`。[Windows 安裝](INSTALL.md#windows-本地安裝)
 
 - 雙擊 `start.bat`，在背景啟動這份 checkout 的 Web UI，並以預設瀏覽器開啟。啟動時會選擇 `127.0.0.1` 上可用的連接埠。
 - 雙擊 `stop.bat`，讓同一份 checkout 的背景服務完成處理中的請求後關閉。要取得新的工作階段網址，可先停止再啟動。
-- 從終端機執行 `.\start.bat --no-browser` 可印出完整工作階段網址。
+- 從專案根目錄執行 `.\scripts\windows\start.bat --no-browser` 可印出完整工作階段網址。
 
 ### 從終端機啟動
 
@@ -74,4 +74,4 @@ Git checkout 至少要有一次提交。首次設定或重新定位請使用 **V
 | 有未完成的交易 | 保留原本的日誌、計畫與標記。用診斷中的 snapshot、交易或計畫 ID 開啟原來的修復或審閱流程。 |
 | 預覽雜湊不符 | 回到該操作的預覽或審閱，核對最新資料後再套用。 |
 
-服務只監聽本機的 `127.0.0.1`，頁面與資源都由本機提供。請把啟動網址留在自己使用的終端機及瀏覽器。頁面會從網址列移除工作階段金鑰，並保存在該分頁的工作階段以便重載。重載或關閉分頁會清除表單、結果與近期操作，寫入的 Markdown、Registry 及交易會保存到磁碟。使用指南中的遷移預檢只提供檢查結果，Git 複製、Commit、Push 與 Agent 接手仍由使用者執行。詳細步驟見[遷移指南](docs/MIGRATION-GUIDE.md)與[Agent 接管指南](docs/AGENT-GUIDE.md)。
+服務只監聽本機的 `127.0.0.1`，頁面與資源都由本機提供。請把啟動網址留在自己使用的終端機及瀏覽器。頁面會從網址列移除工作階段金鑰，並保存在該分頁的工作階段以便重載。重載或關閉分頁會清除表單、結果與近期操作，寫入的 Markdown、Registry 及交易會保存到磁碟。使用指南中的遷移預檢只提供檢查結果，Git 複製、Commit、Push 與 Agent 接手仍由使用者執行。詳細步驟見[遷移指南](MIGRATION-GUIDE.md)與[Agent 接管指南](AGENT-GUIDE.md)。

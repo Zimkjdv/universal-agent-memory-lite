@@ -22,7 +22,7 @@ class DistributionTests(unittest.TestCase):
                 safe_names([name])
 
     def test_normal_archive_paths_are_accepted(self):
-        safe_names(["uaml/cli.py", "package/docs/MIGRATION-GUIDE.md", "package/tests/test_migration.py"])
+        safe_names(["uaml/cli.py", "package/docs/guides/MIGRATION-GUIDE.md", "package/tests/test_migration.py"])
 
     def test_dependency_order_and_case_are_compared_consistently(self):
         self.assertEqual(requirement("PyYAML>=6.0.2,<7"), requirement("pyyaml<7,>=6.0.2"))

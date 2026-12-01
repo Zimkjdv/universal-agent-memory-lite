@@ -1,6 +1,6 @@
 # 安全、隱私與風險
 
-2026-12-01 已核對 UAML 的本機安全與非侵入案例，包括實際 Windows DACL、越界目錄、憑證遮罩、並行拒寫及原始資料保護。雲端 Agent 讀取資料時仍受服務供應商的資料處理機制影響。[T12 安全驗收](ACCEPTANCE-TESTS.md#t12-安全與非侵入2026-12-01)
+2026-12-01 已核對 UAML 的本機安全與非侵入案例，包括實際 Windows DACL、越界目錄、憑證遮罩、並行拒寫及原始資料保護。雲端 Agent 讀取資料時仍受服務供應商的資料處理機制影響。[T12 安全驗收](../verification/ACCEPTANCE-TESTS.md#t12-安全與非侵入2026-12-01)
 
 repair 的預覽及套用沿用 journal v2 的既有 after-image。既有私有目錄使用唯讀稽核，新私有 home、journal、計畫及備份子目錄採受限建立及權限核對。初始新檔以同目錄暫存檔及 hard link 發布，檔案系統缺少支援時回報失敗。秘密檢查以少數已知格式為限。
 
@@ -51,7 +51,7 @@ Repo 的 Manifest、State、Handoff、checkpoint 與合作鎖須位於一般目�
 
 中斷後偵測 checkpoint 不一致，使用既有 journal 預覽及完成交易。復原前再次核對當前 hash。發現使用者後續修改就保留現況、原檔、暫存與提案供人工審查。備份清理需要明確操作。
 
-目前 Windows 案例涵蓋程序終止、檔案佔用、唯讀目標及修復時變動的目標。既有私有目錄採唯讀的 `registry audit`，新私有目錄的寫入需通過權限核對。斷電與儲存裝置故障尚待測量。[T11 復原證據](ACCEPTANCE-TESTS.md#t11-中斷-checkpoint-的復原2026-12-01)
+目前 Windows 案例涵蓋程序終止、檔案佔用、唯讀目標及修復時變動的目標。既有私有目錄採唯讀的 `registry audit`，新私有目錄的寫入需通過權限核對。斷電與儲存裝置故障尚待測量。[T11 復原證據](../verification/ACCEPTANCE-TESTS.md#t11-中斷-checkpoint-的復原2026-12-01)
 
 Repo 與 Vault 不建立跨磁碟交易。知識保存失敗獨立回報，不因其失敗而回滾程式碼或假稱完整保存。
 
@@ -99,4 +99,4 @@ Git 觀察前後會核對 HEAD、分支與 upstream 名稱。若期間變動，�
 
 2026-10-29 已加入唯讀 registry audit，檢查指定本機 Registry 目錄／檔案與已知私有 artifacts；結果不是完整 effective-access 或 ACL 自動強化。Windows 依 [GetNamedSecurityInfoW](https://learn.microsoft.com/en-us/windows/win32/api/aclapi/nf-aclapi-getnamedsecurityinfow) 讀 owner／DACL，再逐項檢查 ACE，不呼叫外部權限腳本或改 privileges。null DACL 與空 DACL 分別回報風險與無存取待核對，依 [Microsoft 定義](https://learn.microsoft.com/en-us/windows/win32/secauthz/null-dacls-and-empty-dacls)。其他 allow grant 保守列為風險，未知 ACE／讀取失敗／超限列未確認；不以 allow/deny 的簡化判斷宣稱完整有效權限。SYSTEM／Administrators 視為 OS 特權主體，不能隔離它們或同使用者程序。
 
-Windows ACL、junction/symlink、檔案佔用、鎖持有、並行寫入、半完成 checkpoint、手動修改後復原、惡意筆記與假 Token、未知 Schema。完整案例見 [驗收計畫](ACCEPTANCE-TESTS.md)。
+Windows ACL、junction/symlink、檔案佔用、鎖持有、並行寫入、半完成 checkpoint、手動修改後復原、惡意筆記與假 Token、未知 Schema。完整案例見 [驗收計畫](../verification/ACCEPTANCE-TESTS.md)。

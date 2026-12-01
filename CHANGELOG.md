@@ -2,29 +2,29 @@
 
 ## [Unreleased]
 
-目前版本為 `0.1.0.dev0`，提供 CLI 與選用的本機 Web UI。以下按提交日期（Asia/Taipei）由新到舊排列，同日依 Git 歷史由新到舊。下一版的工作與正式驗收見 [ROADMAP](ROADMAP.MD)。
+目前版本為 `0.1.0.dev0`，提供 CLI 與選用的本機 Web UI。以下按提交日期（Asia/Taipei）由新到舊排列，同日依 Git 歷史由新到舊。下一版的工作與正式驗收見 [ROADMAP](docs/planning/ROADMAP.md)。
 
-截至 2026-12-01，GitHub main 的 83 筆提交包含 80 個不同的路線圖版本，從 `roadmap.md` 到 `ROADMAP.MD`。原文以編號、狀態文字與里程碑表格記錄進度，沒有 Markdown 勾選框。以下將 19 輪 75 項及其他 8 筆提交逐筆列出。每個「驗收」只涵蓋該筆記錄的結果；歷史測試數採當時版本，平台限制與正式情境另見[驗收計畫](docs/ACCEPTANCE-TESTS.md)。
+截至 2026-12-01，GitHub main 的 83 筆提交包含 80 個不同的路線圖版本，從 `roadmap.md` 到 `ROADMAP.MD`。原文以編號、狀態文字與里程碑表格記錄進度，沒有 Markdown 勾選框。以下將 19 輪 75 項及其他 8 筆提交逐筆列出。每個「驗收」只涵蓋該筆記錄的結果；歷史測試數採當時版本，平台限制與正式情境另見[驗收計畫](docs/verification/ACCEPTANCE-TESTS.md)。
 
 ### 2026-12-02
 
 - [x] **新增本機 Web UI。**
-  - [x] 提供 35 個專案記憶、知識庫、Vault 授權及維護操作，沿用 CLI 的授權、診斷與預覽雜湊檢查。[Web UI 使用指南](guide.md)
+  - [x] 提供 35 個專案記憶、知識庫、Vault 授權及維護操作，沿用 CLI 的授權、診斷與預覽雜湊檢查。[Web UI 使用指南](docs/guides/WEB-UI.md)
   - [x] 以合成 Repo、Vault 和 Registry 驗證瀏覽器中的恢復、保存確認、知識搜尋與讀取，以及 Git 規則預覽及套用。
 
 - [x] **完成 M8 的開發版封裝預檢。**
-  - [x] 對 `aeb95f3` 四組 GitHub Actions 均取得 `DISTRIBUTION_VERIFIED`、離線安裝與 390 項測試紀錄。Windows 各 385 項通過、5 項跳過，Ubuntu 各 379 項通過、11 項跳過。[封裝雜湊與紀錄](docs/RELEASE-CHECKLIST.md#開發版封裝預檢2026-12-02)
+  - [x] 對 `aeb95f3` 四組 GitHub Actions 均取得 `DISTRIBUTION_VERIFIED`、離線安裝與 390 項測試紀錄。Windows 各 385 項通過、5 項跳過，Ubuntu 各 379 項通過、11 項跳過。[封裝雜湊與紀錄](docs/verification/RELEASE-CHECKLIST.md#開發版封裝預檢2026-12-02)
 
 ### 2026-12-01
 
 - [x] **完成 MVP 與首版文件的發布審核。**
-  - [x] 14 項功能需求均對應正式驗收，審核記錄已列出 T01、T02、T16 的缺口及影響，並核對安裝、接管、Binding、遷移、安全及故障排除指南。[發布審核](docs/RELEASE-CHECKLIST.md#mvp-與首版文件審核2026-12-01)
+  - [x] 14 項功能需求均對應正式驗收，審核記錄已列出 T01、T02、T16 的缺口及影響，並核對安裝、接管、Binding、遷移、安全及故障排除指南。[發布審核](docs/verification/RELEASE-CHECKLIST.md#mvp-與首版文件審核2026-12-01)
 
 - [x] **M7 Windows 11 與跨機證據盤點。**
-  - [x] Windows 11 的 T03／M1／M2 有獨立執行紀錄。逐一核對 16 項正式驗收，13 項有通過證據，T01、T02、T16 的部分證據、暫緩和環境限制在原待辦追蹤。[正式驗收盤點](docs/ACCEPTANCE-TESTS.md#windows-與跨機證據盤點2026-12-01)
+  - [x] Windows 11 的 T03／M1／M2 有獨立執行紀錄。逐一核對 16 項正式驗收，13 項有通過證據，T01、T02、T16 的部分證據、暫緩和環境限制在原待辦追蹤。[正式驗收盤點](docs/verification/ACCEPTANCE-TESTS.md#windows-與跨機證據盤點2026-12-01)
 
 - [x] **T16 子項完成本機改名、Remote 變更與合成 Fork。**
-  - [x] 三項測試核對原識別與未授權拒讀，獨立 Fork 取得新識別。真實 GitHub Fork 保留在 ROADMAP。[本機證據](docs/ACCEPTANCE-TESTS.md#t16-本機改名及-fork-準備2026-12-01)
+  - [x] 三項測試核對原識別與未授權拒讀，獨立 Fork 取得新識別。真實 GitHub Fork 保留在 ROADMAP。[本機證據](docs/verification/ACCEPTANCE-TESTS.md#t16-本機改名及-fork-準備2026-12-01)
 
 - [x] **M5 跨專案知識、搜尋與去重。**
   - [x] 六項補充測試通過，涵蓋獨立 read grant、損壞／超限、掃描中及最後一篇後的目錄變動。T09 證實中文、精確版本及否定條件保留，T08 由已授權的另一專案進行真實 Codex 查詢並核對環境、來源及 SHA-256。
@@ -33,7 +33,7 @@
   - [x] 11 項精簡恢復測試通過。從長 Handoff 辨識當前任務、Blockers 與下一步，逐份對照來源 SHA-256、checkpoint snapshot 和目前 Git HEAD。T10 與 T14 涵蓋過時或缺失，T01 的 Windows 10 CLI 對話另有端到端證據。
 
 - [x] **M3 並行寫入、checkpoint 與安全復原。**
-  - 既有私有目錄採唯讀權限稽核，新私有目錄受限建立。斷電及儲存裝置故障仍待獨立測量。[安全及復原範圍](docs/SECURITY-AND-RISKS.md#多檔-checkpoint-與復原)
+  - 既有私有目錄採唯讀權限稽核，新私有目錄受限建立。斷電及儲存裝置故障仍待獨立測量。[安全及復原範圍](docs/design/SECURITY-AND-RISKS.md#多檔-checkpoint-與復原)
   - [x] 八項補充測試核對原文備份、暫存檔身分、Windows 檔案佔用／唯讀、待完成交易續做、私有 journal 及並行提案。五個實際程序終止點及人工編輯保護另有 T11 證據。
 
 - [x] **M2 Registry、可攜 Binding 與 checkout 授權。**
@@ -44,7 +44,7 @@
   - [x] Windows 11 build 26200 ARM64、Python 3.12.10、Git 2.56.1.windows.1 共 18 項測試通過。涵蓋超過 260 字元的中文路徑、實際 junction、worktree、無 HEAD／detached HEAD、Unicode、壞格式和未知 Schema 的降級。[Windows 11 執行紀錄](https://github.com/Zimkjdv/universal-agent-memory-lite/actions/runs/46681906670/job/142765269422)
 
 - [x] **M0 規格、Schema、威脅模型與測試 fixtures。**
-  - [x] D01–D13 已逐項核對採用範圍、延後與實機待驗事項。決策入口可追溯到相關規格及驗收。[D01–D13 規格審核](docs/DECISIONS.md#d01d13-規格審核2026-12-01)
+  - [x] D01–D13 已逐項核對採用範圍、延後與實機待驗事項。決策入口可追溯到相關規格及驗收。[D01–D13 規格審核](docs/planning/DECISIONS.md#d01d13-規格審核2026-12-01)
 
 - [x] **T14 壞格式與缺檔降級。**
   - [x] 三種故障透過全部三個 CLI 入口核對診斷及可讀來源，並確認唯讀前後內容一致。三項相關測試通過。
@@ -97,7 +97,7 @@
 
 - [x] **T08／T15：真實 Codex CLI 的跨專案知識與效能驗收。**
   - [x] T08：新 Codex CLI 對話從另一個已核准專案唯讀取得 verified 筆記，核對來源、Windows／x86_64／Python 3.12.10 條件及 SHA-256。78 個檔案的內容與集合一致。
-  - [x] T15：三段獨立對話量測普通問答、精簡恢復及知識搜尋。普通對話零次呼叫 UAML，恢復輸出為 9,990 bytes，搜尋超限時回報 `SCAN_LIMIT`。記錄讀取、耗時、輸出與 token。[驗收紀錄](docs/ACCEPTANCE-TESTS.md#真實-codex-cli-與跨機前置驗證2026-12-01)
+  - [x] T15：三段獨立對話量測普通問答、精簡恢復及知識搜尋。普通對話零次呼叫 UAML，恢復輸出為 9,990 bytes，搜尋超限時回報 `SCAN_LIMIT`。記錄讀取、耗時、輸出與 token。[驗收紀錄](docs/verification/ACCEPTANCE-TESTS.md#真實-codex-cli-與跨機前置驗證2026-12-01)
 
 - [x] **修正 Vault 註冊與搬遷成功後的文字輸出。**
   - CLI 依操作類型顯示 Vault 候選副本路徑和選定狀態，解決更新 Registry 後把副本誤當成相似筆記而觸發的 `KeyError: 'id'`。
@@ -348,7 +348,7 @@
   - [x] 驗收：三項原生 Windows 案例涵蓋佔用的替換、唯讀目標與排他讀取，48 項相關測試全部通過。
 
 - [x] **第 7 輪・1｜M6／T01：真實 Codex 新對話恢復** · [4fa3bdd](https://github.com/Zimkjdv/universal-agent-memory-lite/commit/4fa3bdd6ff5c7fd8f2e0935ca2b00613cb92e4d9)
-  - [x] 驗收：Windows 10 上兩次獨立 Codex CLI 對話透過限於 fixture 的本機 MCP 工具保存及恢復同一 snapshot，辨識工作、阻礙與下一步；恢復前後檔案雜湊一致。[對話與來源 SHA-256](docs/ACCEPTANCE-TESTS.md#t01-真實-codex-cli-新對話2026-11-14)
+  - [x] 驗收：Windows 10 上兩次獨立 Codex CLI 對話透過限於 fixture 的本機 MCP 工具保存及恢復同一 snapshot，辨識工作、阻礙與下一步；恢復前後檔案雜湊一致。[對話與來源 SHA-256](docs/verification/ACCEPTANCE-TESTS.md#t01-真實-codex-cli-新對話2026-11-14)
 
 - [x] **第 6 輪・3｜M4／M5／T15：大型資料效能與讀取邊界驗證** · [228f308](https://github.com/Zimkjdv/universal-agent-memory-lite/commit/228f30845696faee1cef40ef0234b174b60fa965)
   - 知識搜尋在讀取時就套用 16 MiB 預算，並計入格式錯誤的筆記。超出時最多多讀一個判定用 byte 並回報 `SCAN_LIMIT`。

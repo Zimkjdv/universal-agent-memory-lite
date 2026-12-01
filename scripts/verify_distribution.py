@@ -24,12 +24,16 @@ MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
 MAX_ARTIFACT_BYTES = 17 * 1024 * 1024
 WEB_PACKAGE_FILES = {"web_assets/index.html", "web_assets/app.css", "web_assets/app.js"}
 SDIST_REQUIRED_FILES = {
-    "pyproject.toml", "MANIFEST.in", "LICENSE", "README.md", "INSTALL.md", "guide.md", "ROADMAP.MD", "CHANGELOG.md",
+    "pyproject.toml", "MANIFEST.in", "LICENSE", "README.md", "CHANGELOG.md",
+    "docs/guides/INSTALL.md", "docs/guides/WEB-UI.md", "docs/planning/ROADMAP.md",
     "AGENTS.md", "AGENTS-MAINTENANCE.md", "REQUIREMENTS.md",
-    "start.bat", "stop.bat", "scripts/web_ui.py",
-    "examples/demo.py", "scripts/verify_distribution.py", "tests/support.py", "docs/MIGRATION-GUIDE.md",
+    "scripts/windows/start.bat", "scripts/windows/stop.bat", "scripts/web_ui.py",
+    "examples/demo.py", "scripts/verify_distribution.py", "tests/support.py", "docs/guides/MIGRATION-GUIDE.md",
 } | {"src/uaml/" + name for name in WEB_PACKAGE_FILES}
-SDIST_FILE_PATTERNS = ("src/uaml/*.py", "tests/*.py", "scripts/*.py", "docs/*.md", "examples/*.py", "examples/*.md")
+SDIST_FILE_PATTERNS = (
+    "src/uaml/*.py", "tests/*.py", "scripts/*.py", "examples/*.py", "examples/*.md",
+    "docs/guides/*.md", "docs/design/*.md", "docs/planning/*.md", "docs/verification/*.md",
+)
 WHEEL_METADATA = {"METADATA", "WHEEL", "RECORD", "entry_points.txt", "top_level.txt", "licenses/LICENSE"}
 
 

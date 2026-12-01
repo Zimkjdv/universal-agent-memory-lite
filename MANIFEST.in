@@ -1,7 +1,7 @@
-include README.md INSTALL.md guide.md ROADMAP.MD CHANGELOG.md LICENSE
-include start.bat stop.bat
+include README.md CHANGELOG.md LICENSE
+include scripts/windows/start.bat scripts/windows/stop.bat
 include REQUIREMENTS.md AGENTS.md AGENTS-MAINTENANCE.md
-include docs/*.md
+include docs/guides/*.md docs/design/*.md docs/planning/*.md docs/verification/*.md
 include src/uaml/web_assets/index.html src/uaml/web_assets/app.css src/uaml/web_assets/app.js
 prune docs/memory
 recursive-include examples *.py *.md

@@ -75,7 +75,7 @@ class WebTests(KnowledgeWorkspace):
                 status, _, content = self.request("GET", asset)
                 self.assertEqual(status, 200)
                 self.assertNotIn(token.encode(), content)
-        self.assertEqual(self.request("GET", "/../guide.md")[0], 404)
+        self.assertEqual(self.request("GET", "/../docs/guides/WEB-UI.md")[0], 404)
         authorized = {"X-UAML-Token": token}
         for route, headers in (
             ("/", {"Host": "other.invalid"}),
