@@ -98,6 +98,39 @@ class PermissionTests(Workspace):
         self.assertIn("AUDIT_LIMIT", {d["code"] for d in result["diagnostics"]})
         self.assertLessEqual(len(result["entries"]), 5)
 
+    def test_budget_counts_a_linked_artifact_directory(self):
+        root = self.registry.parent
+        (root / "backups").mkdir()
+        linked = root / "transactions"
+        elsewhere = self.base / "other directory"
+        elsewhere.mkdir()
+        self.link_directory(linked, elsewhere)
+        with patch("uaml.permissions.MAX_TARGETS", 3):
+            result = permissions.audit(self.registry, lambda p: {"state": "RESTRICTED", "issues": []})
+        self.assertFalse(result["complete"])
+        self.assertIn("AUDIT_LIMIT", {d["code"] for d in result["diagnostics"]})
+        self.assertEqual(len(result["entries"]), 3)
+
+    def test_audit_does_not_inspect_children_in_a_replaced_directory(self):
+        root = self.registry.parent
+        folder = root / "backups"
+        folder.mkdir()
+        child = folder / "tracked.bak"
+        child.write_bytes(b"fixture")
+
+        def inspector(path):
+            if path == self.registry:
+                folder.rename(root / "original")
+                folder.mkdir()
+                child.write_bytes(b"different fixture")
+            self.assertNotIn(path, (folder, child))
+            return {"state": "RESTRICTED", "issues": []}
+
+        result = permissions.audit(self.registry, inspector)
+        self.assertFalse(result["complete"])
+        self.assertIn({"path": "backups/tracked.bak", "state": "UNVERIFIED",
+                       "issues": [{"code": "ARTIFACT_DIRECTORY_CHANGED"}]}, result["entries"])
+
     def test_multiple_hard_links_require_manual_review(self):
         linked = self.registry.parent / "shared-alias.json"
         os.link(self.registry, linked)

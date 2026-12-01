@@ -145,6 +145,7 @@ def audit(registry_path, inspector=None):
         except OSError as exc:
             raise UamlError("ACL_UNAVAILABLE", "Cannot inspect the current security token; no permissions were changed.") from exc
     targets = [(root, True), (registry_path, False)]
+    artifact_directories = {}
     diagnostics, entries = [], []
     for name in PRIVATE_DIRS:
         folder = root / name
@@ -158,6 +159,8 @@ def audit(registry_path, inspector=None):
             diagnostics.append({"code": "ARTIFACT_ENUMERATION_FAILED", "message": f"Cannot inspect {name}; audit is incomplete."})
             continue
         targets.append((folder, True))
+        if len(targets) > MAX_TARGETS:
+            break
         if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
             continue
         if not stat.S_ISDIR(info.st_mode):
@@ -169,13 +172,23 @@ def audit(registry_path, inspector=None):
         except OSError:
             diagnostics.append({"code": "ARTIFACT_ENUMERATION_FAILED", "message": f"Cannot enumerate {name}; audit is incomplete."})
             continue
+        artifact_directories[folder] = info
         targets.extend((folder / child.name, False) for child in sorted(children, key=lambda child: child.name))
         if len(targets) > MAX_TARGETS:
-            diagnostics.append({"code": "AUDIT_LIMIT", "message": "Private artifact audit exceeded 1024 entries; results are incomplete."})
             break
+    if len(targets) > MAX_TARGETS:
+        diagnostics.append({"code": "AUDIT_LIMIT", "message": f"Private artifact audit exceeded {MAX_TARGETS} entries; results are incomplete."})
     for path, directory in targets[:MAX_TARGETS]:
         relative = "." if path == root else path.relative_to(root).as_posix()
         try:
+            enumerated = path.parent if path.parent in artifact_directories else path
+            original = artifact_directories.get(enumerated)
+            if original is not None:
+                current = enumerated.lstat()
+                if (not stat.S_ISDIR(current.st_mode)
+                        or getattr(current, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                        or not os.path.samestat(current, original)):
+                    raise UamlError("ARTIFACT_DIRECTORY_CHANGED", "Private artifact directory changed after enumeration.")
             if path != root:
                 inside(root, relative)
             info = path.lstat()
