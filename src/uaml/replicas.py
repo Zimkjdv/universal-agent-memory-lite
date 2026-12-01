@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from . import registry
-from .binding import link_path, load_project, resolve
+from .binding import link_path, resolve_project
 from .dedup import catalog_hash
 from .errors import UamlError
 from .formats import digest, frontmatter, json_bytes, now, project_link, read_bytes
@@ -97,25 +97,27 @@ def guard(manifest, value, expected_vault_hash, include_knowledge=False):
 
 
 def compare(git, registry_path, include_knowledge=False):
+    return _compare(git, registry_path, include_knowledge)[0]
+
+
+def _compare(git, registry_path, include_knowledge):
     # Bypass ONLY the conflict guard to permit diagnosis; never bypass grants,
     # Vault identity/layout verification or the selected project's association.
-    binding = resolve(git, registry_path, check_replicas=False)
+    binding, manifest, _ = resolve_project(git, registry_path, check_replicas=False)
     if binding["status"] != "RESOLVED":
         raise UamlError(binding["status"], "Approve a valid selected checkout before comparing its copies.")
     if include_knowledge and binding["access"]["knowledge_access"] == "none":
         raise UamlError("KNOWLEDGE_ACCESS_DENIED", "Knowledge comparison needs an explicit knowledge read/write grant.")
-    manifest, _ = load_project(git)
     value = registry.load(registry_path)
     path = registry.selected(value, manifest["binding"]["vault_id"])
     if local_key(path) != local_key(Path(binding["vault_path"])):
         raise UamlError("WRITE_CONFLICT", "Replica selection changed during comparison.")
-    return collect(manifest, value, binding["vault_fingerprint"], include_knowledge)
+    return collect(manifest, value, binding["vault_fingerprint"], include_knowledge), manifest
 
 
 def select(git, registry_path, path, expected_comparison, include_knowledge=False):
     if not expected_comparison:
         raise UamlError("PLAN_REQUIRED", "Run vault compare and pass its --expect-comparison hash.")
-    manifest, _ = load_project(git)
     current_report = compare(git, registry_path, include_knowledge)
     if not current_report["complete"]:
         raise UamlError("REPLICA_UNVERIFIED", "Unverified copies cannot be acknowledged as a complete comparison.")
@@ -123,7 +125,7 @@ def select(git, registry_path, path, expected_comparison, include_knowledge=Fals
         raise UamlError("WRITE_CONFLICT", "Replica contents changed after comparison; review again.")
 
     def change(value):
-        checked = compare(git, registry_path, include_knowledge)
+        checked, manifest = _compare(git, registry_path, include_knowledge)
         if checked["comparison_hash"] != expected_comparison or not checked["complete"]:
             raise UamlError("WRITE_CONFLICT", "Replica comparison changed before selection.")
         entry = entry_for(manifest, value)

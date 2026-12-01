@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：共用 checkout 授權快照
+
+- Knowledge 授權、副本比較與恢復沿用 Resolver 驗證的同一份 checkout manifest。匯入在鎖內重新核對 project 與 Vault，副本選擇使用鎖內實際比較的 project 身份。
+
 ### Fixed — 2026-12-01：Git 工作樹指紋的讀取邊界
 
 - 指紋只讀取一般檔案，並拒絕連結、reparse point、非一般檔案與轉向的父目錄。Git 仍列出變更，內容指紋標為未確認。

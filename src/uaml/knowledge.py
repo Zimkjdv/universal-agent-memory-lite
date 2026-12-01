@@ -6,7 +6,7 @@ from itertools import islice
 from pathlib import Path
 
 from . import registry
-from .binding import load_project, resolve
+from .binding import resolve_project
 from .errors import UamlError
 from .formats import (MAX_DOCUMENT, base, digest, fields, frontmatter, identifier, json_bytes, read_at_most, read_bytes,
                       parse_json, safe_metadata, string, timestamp)
@@ -121,13 +121,12 @@ def check_read_stamp(vault_path, before):
 
 
 def authorize(git, registry_path: Path, write_access=False, *, allow_pending=False):
-    result = resolve(git, registry_path)
+    result, manifest, _ = resolve_project(git, registry_path)
     if result["status"] != "RESOLVED":
         raise UamlError(result["status"], "Resolve and approve this checkout before accessing knowledge.")
     access = result["access"]["knowledge_access"]
     if access == "none" or (write_access and access != "write"):
         raise UamlError("KNOWLEDGE_ACCESS_DENIED", "Explicitly run project trust --knowledge read/write for this UAML knowledge area.")
-    manifest, _ = load_project(git)
     vault_path = Path(result["vault_path"])
     if digest(read_bytes(inside(vault_path, ".uaml/vault.yaml"))) != result["vault_fingerprint"]:
         raise UamlError("CHECKOUT_UNTRUSTED", "Vault identity metadata changed during authorization.")
@@ -215,9 +214,9 @@ def add(git, registry_path: Path, source: Path, allow_similar=False, expected_ca
         raise UamlError("SCHEMA_INVALID", "New imports must be active and cannot rewrite lifecycle relations.")
     with lock(inside(vault_path, ".uaml/write.lock")):
         # Recheck authorization under the same lock as the final write.
-        _, current_vault, current_root = authorize(git, registry_path, True)
-        if current_root != root or current_vault != vault_path:
-            raise UamlError("WRITE_CONFLICT", "Vault selection changed during import.")
+        current_manifest, current_vault, current_root = authorize(git, registry_path, True)
+        if current_manifest != manifest or current_root != root or current_vault != vault_path:
+            raise UamlError("WRITE_CONFLICT", "Project binding or Vault selection changed during import.")
         target = inside(root, f"{header['id']}.md")
         try:
             existing = record(target)

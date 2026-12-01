@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from uaml import registry, replicas
+from uaml import binding, registry, replicas
 from uaml.binding import resolve, trust
 from uaml.errors import UamlError
 from uaml.formats import frontmatter, markdown, parse_yaml, yaml_bytes
@@ -116,6 +116,22 @@ class ReplicaTests(Workspace):
             report = replicas.compare(self.git, self.registry)
         self.assertEqual(report["status"], "REPLICA_UNVERIFIED")
         self.assertIn("REPLICA_IDENTITY_CHANGED", {d["code"] for d in report["diagnostics"]})
+
+    def test_compare_keeps_the_project_index_used_for_the_grant(self):
+        manifest, _ = binding.load_project(self.git)
+        manifest["binding"]["project_memory_id"] = str(uuid4())
+        verify_link = binding.verify_link
+
+        def change_after_grant(*args):
+            path = verify_link(*args)
+            (self.repo / ".uaml/project.yaml").write_bytes(yaml_bytes(manifest))
+            return path
+
+        with patch("uaml.binding.verify_link", side_effect=change_after_grant):
+            report = replicas.compare(self.git, self.registry)
+        self.assertEqual(report["status"], "REPLICA_EQUIVALENT")
+        self.assertTrue(all(copy["project_link_hash"] != "missing" for copy in report["copies"]))
+        self.assertEqual(resolve(self.git, self.registry)["status"], "CHECKOUT_UNTRUSTED")
 
     def test_no_grant_means_no_replica_content_comparison(self):
         value = json.loads(self.registry.read_text(encoding="utf-8"))

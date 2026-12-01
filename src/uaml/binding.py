@@ -64,7 +64,8 @@ def _trust(git: Git, registry_path: Path, knowledge_access="none"):
     return {"status": "TRUSTED", "project_id": manifest["project"]["id"], "access": "read", "scope": "project_link", "knowledge_access": knowledge_access}
 
 
-def resolve(git: Git, registry_path: Path, check_replicas=True):
+def resolve_project(git: Git, registry_path: Path, check_replicas=True):
+    """Return the resolution and the project snapshot used to authorize it."""
     manifest, raw = load_project(git)
     result = {"status": "UNRESOLVED", "project": manifest["project"],
               "binding": manifest["binding"], "repository_root": str(git.root),
@@ -97,4 +98,8 @@ def resolve(git: Git, registry_path: Path, check_replicas=True):
     except UamlError as exc:
         result["status"] = exc.code
         result["diagnostics"].append(exc.diagnostic())
-    return result
+    return result, manifest, raw
+
+
+def resolve(git: Git, registry_path: Path, check_replicas=True):
+    return resolve_project(git, registry_path, check_replicas)[0]

@@ -1,11 +1,12 @@
 import os
 import subprocess
+from uuid import uuid4
 from unittest.mock import patch
 
-from uaml import replicas
+from uaml import binding, replicas
 from uaml.errors import UamlError
-from uaml.knowledge import add, get, search
-from uaml.formats import markdown, read_at_most
+from uaml.knowledge import add, authorize, get, search
+from uaml.formats import markdown, read_at_most, yaml_bytes
 
 from .test_knowledge import KnowledgeWorkspace
 
@@ -58,6 +59,24 @@ class KnowledgeScopeTests(KnowledgeWorkspace):
             with self.assertRaises(UamlError) as error:
                 search(self.git, self.registry, "Python")
         self.assertEqual(error.exception.code, "UNSAFE_PATH")
+
+    def test_knowledge_keeps_the_project_snapshot_used_for_the_grant(self):
+        manifest, _ = binding.load_project(self.git)
+        changed, _ = binding.load_project(self.git)
+        changed["project"]["id"] = str(uuid4())
+        verify_link = binding.verify_link
+
+        def change_after_grant(*args):
+            path = verify_link(*args)
+            (self.repo / ".uaml/project.yaml").write_bytes(yaml_bytes(changed))
+            return path
+
+        with patch("uaml.binding.verify_link", side_effect=change_after_grant):
+            authorized, _, _ = authorize(self.git, self.registry)
+        self.assertEqual(authorized, manifest)
+        with self.assertRaises(UamlError) as error:
+            authorize(self.git, self.registry)
+        self.assertEqual(error.exception.code, "CHECKOUT_UNTRUSTED")
 
     def test_explicit_replica_comparison_rejects_a_linked_root(self):
         private = self.vault / "Personal"
