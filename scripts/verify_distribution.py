@@ -18,6 +18,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
+MAX_ARTIFACT_BYTES = 17 * 1024 * 1024
 SDIST_REQUIRED_FILES = {
     "pyproject.toml", "MANIFEST.in", "LICENSE", "README.md", "INSTALL.md", "ROADMAP.MD", "CHANGELOG.md",
     "AGENTS.md", "AGENTS-MAINTENANCE.md", "REQUIREMENTS.md",
@@ -118,20 +119,49 @@ def run(command, cwd, env):
     return result
 
 
+def read_artifact(path):
+    info = path.lstat()
+    if (not stat.S_ISREG(info.st_mode)
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or info.st_size > MAX_ARTIFACT_BYTES):
+        raise ValueError("Use an ordinary distribution file within the 17 MiB archive limit.")
+    with path.open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not os.path.samestat(before, info):
+            raise ValueError("Distribution file changed before it could be read.")
+        data = stream.read(MAX_ARTIFACT_BYTES + 1)
+        after = os.fstat(stream.fileno())
+    if (len(data) > MAX_ARTIFACT_BYTES or len(data) != before.st_size
+            or before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns):
+        raise ValueError("Distribution file changed during capture or exceeded the archive limit.")
+    return data
+
+
+def capture_artifact(original, directory):
+    data = read_artifact(original)
+    snapshot = directory / original.name
+    snapshot.write_bytes(data)
+    return snapshot, hashlib.sha256(data).hexdigest()
+
+
 def verify(dist, wheelhouse):
     wheels, sources = list(dist.glob("*.whl")), list(dist.glob("*.tar.gz"))
     if len(wheels) != 1 or len(sources) != 1:
         raise ValueError("Use a fresh dist directory containing exactly one wheel and one sdist.")
-    version = audit_wheel(wheels[0])
-    audit_sdist(sources[0])
     environment = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "GIT_", "PIP_")) and k != "UAML_HOME"}
     environment.update(PIP_NO_INDEX="1", PIP_CONFIG_FILE=os.devnull, PIP_DISABLE_PIP_VERSION_CHECK="1", PYTHONIOENCODING="utf-8")
     with tempfile.TemporaryDirectory(prefix="uaml-wheel-check-") as folder:
         workspace = Path(folder)
+        capture_dir = workspace / "artifacts"
+        capture_dir.mkdir()
+        wheel, wheel_hash = capture_artifact(wheels[0], capture_dir)
+        sdist, sdist_hash = capture_artifact(sources[0], capture_dir)
+        version = audit_wheel(wheel)
+        audit_sdist(sdist)
         isolated = workspace / "venv"
         venv.EnvBuilder(with_pip=True).create(isolated)
         binary = isolated / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-        run([binary, "-I", "-m", "pip", "install", "--no-index", "--find-links", wheelhouse.resolve(), wheels[0].resolve()], workspace, environment)
+        run([binary, "-I", "-m", "pip", "install", "--no-index", "--find-links", wheelhouse.resolve(), wheel], workspace, environment)
         run([binary, "-I", "-m", "pip", "check"], workspace, environment)
         probe = ("import importlib.metadata,json,sys; from pathlib import Path; import uaml; "
                  "assert Path(uaml.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()); "
@@ -144,11 +174,13 @@ def verify(dist, wheelhouse):
         run([binary, "-I", "-m", "uaml", "--help"], workspace, environment)
         demo = run([binary, "-I", ROOT / "examples/demo.py"], workspace, environment)
         suite = run([binary, "-I", "-m", "unittest", "discover", "-s", ROOT / "tests", "-t", ROOT], workspace, environment)
+        for artifact, expected in ((wheel, wheel_hash), (sdist, sdist_hash)):
+            if hashlib.sha256(read_artifact(artifact)).hexdigest() != expected:
+                raise ValueError("Captured distribution file changed during validation.")
         print(demo.stdout.decode("utf-8", errors="replace").strip())
         print(suite.stderr.decode("utf-8", errors="replace").strip())
     result = {"status": "DISTRIBUTION_VERIFIED", "version": version, "origin": "isolated-wheel",
-              "wheel_sha256": hashlib.sha256(wheels[0].read_bytes()).hexdigest(),
-              "sdist_sha256": hashlib.sha256(sources[0].read_bytes()).hexdigest(),
+              "wheel_sha256": wheel_hash, "sdist_sha256": sdist_hash,
               "installation_network": "disabled", "published": False}
     print(json.dumps(result, indent=2))
     return result

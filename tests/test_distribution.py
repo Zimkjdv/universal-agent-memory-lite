@@ -1,11 +1,15 @@
-from io import BytesIO
+from contextlib import redirect_stdout
+from hashlib import sha256
+from io import BytesIO, StringIO
 from pathlib import Path
+import subprocess
 import tarfile
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
-from scripts.verify_distribution import ROOT, audit_sdist, audit_wheel, requirement, safe_names, sdist_sources
+from scripts.verify_distribution import ROOT, audit_sdist, audit_wheel, requirement, safe_names, sdist_sources, verify
 
 
 class DistributionTests(unittest.TestCase):
@@ -60,6 +64,48 @@ class DistributionTests(unittest.TestCase):
                             audit_sdist(path)
                     else:
                         audit_sdist(path)
+
+    def test_install_and_hashes_use_the_same_captured_archives(self):
+        with tempfile.TemporaryDirectory(prefix="uaml-artifact-input-") as folder:
+            dist = Path(folder)
+            wheel = dist / "fixture.whl"
+            source = dist / "fixture.tar.gz"
+            wheel.write_bytes(b"audited wheel bytes")
+            source.write_bytes(b"audited source bytes")
+            original_wheel, original_source = wheel.read_bytes(), source.read_bytes()
+
+            def audit_copy(path):
+                self.assertNotEqual(path, wheel)
+                self.assertEqual(path.read_bytes(), original_wheel)
+                wheel.write_bytes(b"replacement wheel")
+                return "0.1.0.dev0"
+
+            def audit_source(path):
+                self.assertNotEqual(path, source)
+                self.assertEqual(path.read_bytes(), original_source)
+                source.write_bytes(b"replacement source")
+
+            installed = []
+
+            def run_fixture(command, cwd, env):
+                if "install" in command:
+                    self.assertEqual(command[-1].read_bytes(), original_wheel)
+                    installed.append(command[-1])
+                output = b"0.1.0.dev0\n" if "--version" in command else b""
+                return subprocess.CompletedProcess(command, 0, output, b"")
+
+            with (patch("scripts.verify_distribution.audit_wheel", side_effect=audit_copy),
+                  patch("scripts.verify_distribution.audit_sdist", side_effect=audit_source),
+                  patch("scripts.verify_distribution.venv.EnvBuilder"),
+                  patch("scripts.verify_distribution.run", side_effect=run_fixture),
+                  redirect_stdout(StringIO())):
+                result = verify(dist, dist)
+            self.assertEqual(len(installed), 1)
+            self.assertFalse(installed[0].exists())
+            self.assertEqual(result["wheel_sha256"], sha256(original_wheel).hexdigest())
+            self.assertEqual(result["sdist_sha256"], sha256(original_source).hexdigest())
+            self.assertEqual(wheel.read_bytes(), b"replacement wheel")
+            self.assertEqual(source.read_bytes(), b"replacement source")
 
     def test_wheel_with_private_payload_is_rejected(self):
         with tempfile.TemporaryDirectory(prefix="uaml-private-wheel-") as folder:

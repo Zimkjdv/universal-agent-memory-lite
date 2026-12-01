@@ -17,7 +17,7 @@
 
 驗證器先檢查檔案路徑／大小／重複項、全部 uaml 模組、Name／Version／Requires-Python／runtime dependencies、MIT 授權原文、console entry point，以及 sdist 的程式碼／測試／指南。wheel 模組與 sdist 來源檔逐一比對目前 checkout 的原始 bytes，並拒絕指定清單以外的套件檔案。sdist 只收錄頂層 docs 指南，排除 docs/memory 的專案記憶。上傳前仍需審查來源本身的公開範圍。
 
-接著建立臨時 venv，停用 user site／PYTHONPATH／舊 UAML_HOME／pip index，僅從指定本地 wheelhouse 安裝 wheel 與 runtime。確認 uaml 的 module path 在新 venv、版本及 console script 正確，執行 pip check、隔離示範與完整測試。測試從 Repository 載入測試程式，uaml runtime 來自新 wheel；不使用 editable source。所有示範／Repo／Vault／Registry 為臨時 fixtures。
+驗證器先將 wheel 和 sdist 各複製到臨時目錄，單一封裝檔上限 17 MiB。內容核對、安裝與 SHA-256 使用這次取得的副本，驗證結束前重核對相同副本。接著建立臨時 venv，停用 user site／PYTHONPATH／舊 UAML_HOME／pip index，僅從指定本地 wheelhouse 安裝 wheel 與 runtime。確認 uaml 的 module path 在新 venv、版本及 console script 正確，執行 pip check、隔離示範與完整測試。測試從 Repository 載入測試程式，uaml runtime 來自新 wheel；不使用 editable source。所有示範／Repo／Vault／Registry 為臨時 fixtures。
 
 DISTRIBUTION_VERIFIED 才表示本次步驟成功，並列出兩份 artifact SHA-256；任一步失敗回傳 DISTRIBUTION_FAILED／非零 exit。pip download 與建置工具安裝需要套件來源，實際乾淨 venv 的安裝／驗證流程不連 index。驗證結束清理工具自己建立的臨時 venv；不刪 dist、wheelhouse 或使用者資料。
 
