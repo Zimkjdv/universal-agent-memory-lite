@@ -204,5 +204,23 @@ class ForkTests(Workspace):
         self.assertEqual(missing.returncode, 1)
         preview = subprocess.run(command + ["--name", "Fork", "--vault", self.target_id], capture_output=True, check=True)
         plan = json.loads(preview.stdout.decode("utf-8"))
-        applied = subprocess.run(command + ["--proposal", plan["fork_id"], "--apply", "--expect-plan", plan["plan_hash"]], capture_output=True, check=True)
+        command += ["--proposal", plan["fork_id"]]
+        inspected = subprocess.run(command, capture_output=True, check=True)
+        self.assertEqual(json.loads(inspected.stdout)["plan_hash"], plan["plan_hash"])
+        before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
+        for expected in (plan["plan_hash"], ""):
+            with self.subTest(expected=expected):
+                invalid = subprocess.run(command + ["--expect-plan", expected], capture_output=True)
+                self.assertEqual(invalid.returncode, 1)
+                diagnostic = json.loads(invalid.stdout)
+                self.assertEqual(diagnostic["status"], "COMMAND_INVALID")
+                self.assertIn("--expect-plan requires --apply", diagnostic["diagnostics"][0]["message"])
+        stale = subprocess.run(command + ["--apply", "--expect-plan", "0" * 64], capture_output=True)
+        self.assertEqual(stale.returncode, 1)
+        self.assertEqual(json.loads(stale.stdout)["status"], "WRITE_CONFLICT")
+        self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
+        apply_command = command + ["--apply", "--expect-plan", plan["plan_hash"]]
+        applied = subprocess.run(apply_command, capture_output=True, check=True)
         self.assertEqual(json.loads(applied.stdout.decode("utf-8"))["status"], "FORK_APPLIED")
+        repeated = subprocess.run(apply_command, capture_output=True, check=True)
+        self.assertEqual(json.loads(repeated.stdout)["status"], "FORK_ALREADY_APPLIED")

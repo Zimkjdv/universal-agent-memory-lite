@@ -6,9 +6,6 @@
 
 以下是待做工作及驗收條件。首版的使用者介面是命令列和 Markdown 接管文件。[產品需求](docs/PRODUCT-REQUIREMENTS.md)
 
-- [ ] **P2　讓「預覽」與「套用」的參數具有一致行為。** `repair --expect-plan` 和 `project fork --proposal … --expect-plan …` 在沒有 `--apply` 時會進入預覽並忽略 hash；`migration rules`、`adapter` 已將同一組合列為用法錯誤。使用者目前無法從成功的預覽得知 hash 是否真的核對過。[命令分派](src/uaml/cli.py) · [repair](src/uaml/repair.py)
-  - [ ] 驗收：上述兩條路徑遇到多餘 hash 均回報 `COMMAND_INVALID`、退出碼非零且不寫入。各自驗證正常預覽、有效 hash 套用、過期 hash 拒絕和既有計畫續做。
-
 - [ ] **P2　讓人能從 CLI 說明找到下一個命令。** 實測頂層 `--help` 列出 12 個命令或群組，只有 4 個附用途摘要。`knowledge add` 成功時 JSON 有筆記 ID，文字介面未顯示它，使用者要再查詢才能執行 `knowledge get`。[CLI](src/uaml/cli.py) · [Knowledge 回傳欄位](src/uaml/knowledge.py)
   - [ ] 驗收：頂層 help 為 12 個現有入口提供用途，並在範例示範全域選項位置。以臨時筆記執行純文字新增，直接複製顯示的 ID 即可查回同篇；同一流程的 JSON 欄位及退出碼維持相容。
 

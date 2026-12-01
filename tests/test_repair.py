@@ -275,5 +275,20 @@ class RepairTests(Workspace):
                    "--json", "repair", "--transaction", transaction]
         preview = subprocess.run(command, capture_output=True, check=True)
         plan = json.loads(preview.stdout.decode("utf-8"))
+        self.assertEqual(plan["status"], "REPAIR_PREVIEW")
+        before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
+        for expected in (plan["plan_hash"], ""):
+            with self.subTest(expected=expected):
+                invalid = subprocess.run(command + ["--expect-plan", expected], capture_output=True)
+                self.assertEqual(invalid.returncode, 1)
+                diagnostic = json.loads(invalid.stdout)
+                self.assertEqual(diagnostic["status"], "COMMAND_INVALID")
+                self.assertIn("--expect-plan requires --apply", diagnostic["diagnostics"][0]["message"])
+        stale = subprocess.run(command + ["--apply", "--expect-plan", "0" * 64], capture_output=True)
+        self.assertEqual(stale.returncode, 1)
+        self.assertEqual(json.loads(stale.stdout)["status"], "WRITE_CONFLICT")
+        self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
         applied = subprocess.run(command + ["--apply", "--expect-plan", plan["plan_hash"]], capture_output=True, check=True)
         self.assertEqual(json.loads(applied.stdout.decode("utf-8"))["status"], "REPAIRED")
+        finished = subprocess.run(command, capture_output=True, check=True)
+        self.assertEqual(json.loads(finished.stdout)["status"], "REPAIR_NOT_NEEDED")

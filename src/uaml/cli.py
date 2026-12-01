@@ -58,7 +58,7 @@ def parser():
     fix = commands.add_parser("repair", help="preview or finish a prepared checkpoint")
     fix.add_argument("--transaction", required=True, help="snapshot UUID from the local journal filename")
     fix.add_argument("--apply", action="store_true")
-    fix.add_argument("--expect-plan", help="plan_hash returned by the read-only preview")
+    fix.add_argument("--expect-plan", help="plan_hash returned by the read-only preview (requires --apply)")
     vaults = commands.add_parser("vault").add_subparsers(dest="action", required=True)
     init = vaults.add_parser("init", help="explicitly identify an existing Vault directory")
     init.add_argument("path", type=Path)
@@ -87,7 +87,7 @@ def parser():
     independent.add_argument("--vault", dest="vault_id", help="explicit target Vault ID, never inferred")
     independent.add_argument("--proposal", help="inspect or resume an existing fork plan UUID")
     independent.add_argument("--apply", action="store_true")
-    independent.add_argument("--expect-plan")
+    independent.add_argument("--expect-plan", help="plan_hash returned by the prepared proposal (requires --apply)")
     notes = commands.add_parser("knowledge").add_subparsers(dest="action", required=True)
     add = notes.add_parser("add", help="explicitly import a new Markdown note, never overwrite an ID")
     add.add_argument("file", type=Path)
@@ -171,18 +171,22 @@ def dispatch(args):
     if args.command == "checkpoint":
         return checkpoint(git, registry_path, args.agent)
     if args.command == "repair":
+        if args.expect_plan is not None and not args.apply:
+            raise UamlError("COMMAND_INVALID", "--expect-plan requires --apply.")
         return repair(git, registry_path, args.transaction, args.apply, args.expect_plan)
     if args.command == "project":
         if args.action == "init":
             return init_project(git, registry_path, args.vault_id, args.name)
         if args.action == "fork":
+            if args.expect_plan is not None and not args.apply:
+                raise UamlError("COMMAND_INVALID", "--expect-plan requires --apply.")
             if args.proposal:
                 if args.name or args.vault_id:
                     raise UamlError("COMMAND_INVALID", "Use either a prepared proposal or new name/target, not both.")
                 if args.apply:
                     return forking.apply(git, registry_path, args.proposal, args.expect_plan)
                 return forking.inspect(git, registry_path, args.proposal)[0]
-            if args.apply or args.expect_plan or not args.name or not args.vault_id:
+            if args.apply or not args.name or not args.vault_id:
                 raise UamlError("COMMAND_INVALID", "First preview with --name and --vault; then apply its --proposal and --expect-plan.")
             return forking.prepare(git, registry_path, args.name, args.vault_id)
         if args.action == "untrust":

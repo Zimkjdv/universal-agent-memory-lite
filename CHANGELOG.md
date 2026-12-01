@@ -8,6 +8,10 @@
 
 ### 2026-12-01
 
+- [x] **對齊 `repair` 和 `project fork` 的預覽與套用參數。**
+  - 未指定 `--apply` 時，`--expect-plan` 回報 `COMMAND_INVALID`、退出碼 1，包含明確傳入空值的情況。命令說明也標示參數依賴。
+  - [x] 兩條 CLI 路徑都核對唯讀預覽、錯誤 hash 拒絕、有效 hash 套用，以及中斷後續做與重複檢查的行為。Repair、Fork 和 checkpoint 程序中斷共 36 項測試通過。
+
 - [x] **T03：從 GitHub 到第二個 Windows 環境的恢復。**
   - [x] 從 Windows 10 推送合成 checkpoint，並在全新的 Windows 11 ARM64 runner Clone、另行取得 Vault、重新註冊授權及驗證。四檔 SHA-256、Project／Vault／Memory ID 和 snapshot 全數吻合。[Windows 11 執行紀錄](https://github.com/Zimkjdv/universal-agent-memory-lite/actions/runs/46671280879/job/142726867177)
 
