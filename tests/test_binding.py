@@ -90,6 +90,25 @@ class BindingTests(Workspace):
         self.assertEqual(result["status"], "CHECKOUT_UNTRUSTED")
         self.assertNotIn("secret", str(result))
 
+    def test_checkout_rename_and_remote_change_keep_portable_ids_after_approval(self):
+        initialized = self.bind()
+        manifest = (self.repo / ".uaml/project.yaml").read_bytes()
+        renamed = self.base / "重新命名 checkout"
+        self.repo.rename(renamed)
+        git = Git(renamed)
+        for remote_changes in ((), ("remote", "add", "origin", "https://example.invalid/t16-fixture.git")):
+            with self.subTest(remote_changed=bool(remote_changes)):
+                if remote_changes:
+                    self.git_cmd(*remote_changes, cwd=renamed)
+                with patch("uaml.binding.verify_vault", side_effect=AssertionError("unapproved Vault read")):
+                    self.assertEqual(resolve(git, self.registry)["status"], "CHECKOUT_UNTRUSTED")
+                self.assertEqual(trust(git, self.registry)["status"], "TRUSTED")
+                resolved = resolve(git, self.registry)
+                self.assertEqual(resolved["status"], "RESOLVED")
+                self.assertEqual(resolved["project"], initialized["project"])
+                self.assertEqual(resolved["binding"], initialized["binding"])
+                self.assertEqual((renamed / ".uaml/project.yaml").read_bytes(), manifest)
+
     def test_changed_binding_requires_review(self):
         self.bind()
         file = self.repo / ".uaml/project.yaml"

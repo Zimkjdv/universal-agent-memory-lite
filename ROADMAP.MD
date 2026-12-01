@@ -19,7 +19,7 @@ Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作
 
 - [ ] **T01 新對話恢復**　核對 Windows 11／桌面及原生 shell 的正常接管路徑，留存來源 hash 與前後兩段對話。2026-11-14 的 CLI fixture 對話已歸檔。
 - [ ] **T02 雙向交接（暫緩）**　取得 Codex → Claude Code → Codex 三份快照，分別核對 Git、上一步成果與下一步。
-- [ ] **T16 改名與 Fork**　以實際改名、Remote 變更及 GitHub Fork 核對搬遷保留 ID、未核准時零私人內容讀取、獨立 Fork 取得新 ID。
+- [ ] **T16 改名與 Fork**　本機改名、Remote 變更、來源 Vault 拒讀及獨立 Fork 的新 ID 已驗證。仍需在可用的另一個 GitHub 帳號或組織 Fork 合成驗收分支，核對 Clone 繼承原 Manifest 後的相同行為。[本機證據](docs/ACCEPTANCE-TESTS.md#t16-本機改名及-fork-準備2026-12-01)
 
 ## 發布閘門
 

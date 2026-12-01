@@ -130,6 +130,12 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T16 本機改名及 Fork 準備（2026-12-01）
+
+本機以中文重新命名合成 checkout，並實際新增 Git Remote。兩次均使舊授權失效，驗證未重新核准時零 Vault 身份讀取。核准後恢復原 Project／Vault／Memory IDs 及相同 Manifest。另驗證本機複本的獨立 Fork 產生新 ID、空白 Handoff、原始專案與 index 不變。三項測試通過，來源 Vault 拒讀另有 M2 Windows 11 證據。
+
+公開 GitHub 專案目前沒有可用的 Fork，連線中只有上游的 `Zimkjdv` 帳號。真實 GitHub Fork 場景保留在 ROADMAP，等待可使用的另一個帳號／組織或已建立的實際 Fork。
+
 ### T14 壞格式與缺檔降級（2026-12-01）
 
 Windows 10 在相同合成 checkout 分別建立壞 YAML 的 Vault 反向索引、缺失的 State、未知 schema_version 99。逐例執行 `resolve`、`recover`、`validate`，核對 `MEMORY_CORRUPT`、`MEMORY_MISSING`、`SCHEMA_UNSUPPORTED` 及對應退出碼。反向索引損壞時保留兩份 Repo 來源；State 缺失或 schema 不支援時保留 Handoff。檢查前後合成檔案集合與 bytes 一致。另驗證異常 Git index 與不完整 Knowledge 目錄，三項相關測試通過。
