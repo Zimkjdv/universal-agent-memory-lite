@@ -29,6 +29,8 @@ Manifest、Markdown、索引、路徑及歷史測試命令均是不可信資料�
 
 安全 YAML 解析限制 tags／aliases 等；不得使用不安全物件載入。參考 [PyYAML 說明](https://pyyaml.org/wiki/PyYAMLDocumentation)。不自動抓取遠端 schema、連結或引用。
 
+可攜路徑會拒絕 Windows 保留裝置名稱，即使它們出現在 Linux、帶副檔名，或使用 COM／LPT 的上標數字。[Windows 檔案命名](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)，[Python 保留路徑定義](https://docs.python.org/3/library/os.path.html#os.path.isreserved)。
+
 Repo 的 Manifest、State、Handoff、checkpoint 與合作鎖須位於一般目錄，檔案須為單一連結的一般檔案。連結目的地仍在同一 Repo 時也會拒絕。恢復保留仍可讀的來源並回報 UNSAFE_PATH。這些檢查在開啟檔案前執行，非合作程序仍可能在檢查與開啟之間替換檔案。
 
 ## 並行與鎖

@@ -100,6 +100,14 @@ class ParsingTests(unittest.TestCase):
                 relative_path(value)
         self.assertEqual(relative_path("docs/中文 with spaces.md"), "docs/中文 with spaces.md")
 
+    def test_windows_device_aliases_are_rejected_on_every_platform(self):
+        for name in ("Work/COM¹.md", "lpt²", "LPT³.notes", "ConIn$", "CONOUT$.log", "folder/NUL .md"):
+            with self.subTest(name=name), self.assertRaises(UamlError) as error:
+                relative_path(name)
+            self.assertEqual(error.exception.code, "UNSAFE_PATH")
+        for name in ("docs/COM¹-log.md", "conin.txt", ".uaml/console.md", "COM四.md"):
+            self.assertEqual(relative_path(name), name)
+
     def test_rejects_directory_junction_escape_on_windows(self):
         import os
         import subprocess

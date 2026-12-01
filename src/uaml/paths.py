@@ -5,6 +5,9 @@ from pathlib import Path, PureWindowsPath
 
 from .errors import UamlError
 
+WINDOWS_DEVICE_NAMES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+                        *(prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³")}
+
 
 def relative_path(value: str) -> str:
     if (not isinstance(value, str) or not value or "\\" in value
@@ -13,10 +16,8 @@ def relative_path(value: str) -> str:
             or re.search(r'[\x00-\x1f<>:"|?*]', value)):
         raise UamlError("UNSAFE_PATH", "Expected a portable relative path within its root.")
     for part in value.split("/"):
-        if part.endswith((" ", ".")) or part.split(".")[0].upper() in {
-            "CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
-            *(f"LPT{i}" for i in range(1, 10)),
-        }:
+        stem = part.partition(".")[0].rstrip(" ").upper()
+        if part.endswith((" ", ".")) or stem in WINDOWS_DEVICE_NAMES:
             raise UamlError("UNSAFE_PATH", "Path contains a Windows reserved name.")
     return value
 
