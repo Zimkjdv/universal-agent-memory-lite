@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：寫入前檢查 Knowledge 目錄容量
+
+- 新增、提案與知識替代在準備或寫入前核對目錄項與總 bytes 上限。超出時回報 KNOWLEDGE_CAPACITY，保留原 catalog。替代交易逐步檢查兩份 payload 的發布順序，避免中間狀態無法掃描。
+
 ### Fixed — 2026-12-01：移機預檢固定 Git 基準
 
 - 以開始時觀察的提交核對記憶檔、已提交規則和本機 upstream。回傳前再次核對 Git 參照，發現移動時要求重驗。

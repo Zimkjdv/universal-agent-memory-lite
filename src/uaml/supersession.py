@@ -7,7 +7,7 @@ from uuid import uuid4
 from .errors import UamlError
 from .dedup import catalog_hash
 from .formats import check_document_size, digest, fields, identifier, json_bytes, markdown, now, parse_json, read_bytes, safe_metadata, string, timestamp
-from .knowledge import authorize, pending_transaction, validate
+from .knowledge import authorize, pending_transaction, require_catalog_capacity, validate
 from .paths import inside
 from .private_storage import artifact_directory
 from .proposals import context, inventory
@@ -70,6 +70,7 @@ def prepare(git, registry_path, old_id, new_id, reason):
     after = transform(originals, manifest["project"]["id"], reason, time)
     if relations(replaced(notes, after)):
         raise UamlError("KNOWLEDGE_RELATION_INVALID", "The proposed replacement would introduce inconsistent or cyclic relations.")
+    require_catalog_capacity(root, notes, dict(zip((old_id, new_id), after)))
     transaction_id = str(uuid4())
     directory = artifact_directory(registry_path, "supersessions")
     entries = []
@@ -132,6 +133,7 @@ def inspect(git, registry_path, transaction_id, write_access=False):
         actions.append({"path": f"{entry['id']}.md", "action": "keep" if prior["sha256"] == entry["after_hash"] else "finish"})
     if relations(replaced(notes, originals)) or relations(replaced(notes, after)):
         raise UamlError("KNOWLEDGE_RELATION_INVALID", "Prepared before/after knowledge graphs are inconsistent.")
+    require_catalog_capacity(root, notes, {entry["id"]: payload for entry, payload in zip(entries, after)})
     done = all(action["action"] == "keep" for action in actions)
     diff = "\n".join("".join(difflib.unified_diff(before.decode("utf-8-sig").splitlines(True),
                                                 payload.decode("utf-8-sig").splitlines(True),

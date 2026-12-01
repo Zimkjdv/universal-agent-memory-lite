@@ -121,6 +121,21 @@ class KnowledgeTests(KnowledgeWorkspace):
         self.assertEqual(result["scanned"], 2)
         self.assertIn("SCAN_LIMIT", {d["code"] for d in result["diagnostics"]})
 
+    def test_add_counts_non_note_entries_and_allows_the_exact_capacity(self):
+        first, body = self.note(version="3.11")
+        second, _ = self.note(version="3.12")
+        add(self.git, self.registry, self.source(first, body))
+        root = self.vault / "UAML/Knowledge"
+        (root / "readme.txt").write_bytes(b"not a knowledge note")
+        source = self.source(second, body)
+        with patch("uaml.knowledge.MAX_FILES", 2), self.assertRaises(UamlError) as error:
+            add(self.git, self.registry, source)
+        self.assertEqual(error.exception.code, "KNOWLEDGE_CAPACITY")
+        self.assertFalse((root / source.name).exists())
+        with patch("uaml.knowledge.MAX_FILES", 3):
+            self.assertEqual(add(self.git, self.registry, source)["status"], "KNOWLEDGE_ADDED")
+            self.assertTrue(scan(root)[2])
+
     def test_byte_budget_counts_invalid_notes_and_stops_at_one_lookahead_byte(self):
         root = self.vault / "UAML/Knowledge"
         root.mkdir(parents=True)

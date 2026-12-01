@@ -168,16 +168,35 @@ def parse_record(path: Path, raw: bytes):
     return {"metadata": header, "body": body, "raw": raw, "sha256": digest(raw), "path": path.name}
 
 
+def catalog_entries(root: Path):
+    try:
+        with os.scandir(root) as stream:
+            return list(islice(stream, MAX_FILES + 1))
+    except FileNotFoundError:
+        return []
+    except PermissionError as exc:
+        raise UamlError("READ_DENIED", "Knowledge area cannot be read.") from exc
+    except OSError as exc:
+        raise UamlError("READ_FAILED", "Cannot enumerate the Knowledge area.") from exc
+
+
+def require_catalog_capacity(root, notes, changes):
+    """Keep a complete catalog scannable after each planned publication."""
+    sizes = {note["metadata"]["id"]: len(note["raw"]) for note in notes}
+    creates = sum(note_id not in sizes for note_id in changes)
+    if creates and len(catalog_entries(root)) + creates > MAX_FILES:
+        raise UamlError("KNOWLEDGE_CAPACITY", "This write would exceed the Knowledge directory entry limit.")
+    total = sum(sizes.values())
+    for note_id, payload in changes.items():
+        total += len(payload) - sizes.get(note_id, 0)
+        if total > MAX_SCAN_BYTES:
+            raise UamlError("KNOWLEDGE_CAPACITY", "This write would exceed the Knowledge scan byte limit.")
+
+
 def scan(root: Path):
     records, diagnostics = [], []
     total_bytes = 0
-    try:
-        with os.scandir(root) as stream:
-            entries = list(islice(stream, MAX_FILES + 1))
-    except FileNotFoundError:
-        return [], [], True
-    except PermissionError as exc:
-        raise UamlError("READ_DENIED", "Knowledge area cannot be read.") from exc
+    entries = catalog_entries(root)
     if len(entries) > MAX_FILES:
         diagnostics.append({"code": "SCAN_LIMIT", "message": "Knowledge entry budget exceeded; results are incomplete."})
     for entry in sorted(entries[:MAX_FILES], key=lambda item: item.name):
@@ -241,7 +260,8 @@ def add(git, registry_path: Path, source: Path, allow_similar=False, expected_ca
                     "next_step": "Review conditions and differences; explicit --allow-similar --expect-candidates is required to keep a separate note."}
         if found["similar"] and expected_candidates != review_hash:
             raise UamlError("WRITE_CONFLICT", "Candidate review changed or is missing; review again.")
-        write(inside(root, f"{header['id']}.md"), raw, None)
+        require_catalog_capacity(root, notes, {header["id"]: raw})
+        write(target, raw, None)
     return {"status": "KNOWLEDGE_ADDED", "id": header["id"], "sha256": digest(raw), "revision": 1}
 
 

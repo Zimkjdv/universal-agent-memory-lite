@@ -121,6 +121,26 @@ class ProposalTests(KnowledgeWorkspace):
         self.assertIn("新步驟", get(self.git, self.registry, header["id"])["untrusted_markdown"])
         self.assertIn(original, [p.read_bytes() for p in (self.registry.parent / "backups").glob("*.bak")])
 
+    def test_proposal_rechecks_projected_byte_capacity_before_publication(self):
+        header, body = self.revision()
+        source = self.source(header, body)
+        target = self.vault / "UAML/Knowledge" / source.name
+        original = target.read_bytes()
+        cap = len(source.read_bytes()) - 1
+        self.assertGreaterEqual(cap, len(original))
+        with patch("uaml.knowledge.MAX_SCAN_BYTES", cap), self.assertRaises(UamlError) as error:
+            propose(self.git, self.registry, source)
+        self.assertEqual(error.exception.code, "KNOWLEDGE_CAPACITY")
+        self.assertFalse((self.registry.parent / "proposals").exists())
+        plan = propose(self.git, self.registry, source)
+        before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
+        with patch("uaml.knowledge.MAX_SCAN_BYTES", cap), self.assertRaises(UamlError) as error:
+            apply(self.git, self.registry, plan["proposal_id"], plan["plan_hash"])
+        self.assertEqual(error.exception.code, "KNOWLEDGE_CAPACITY")
+        self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
+        with patch("uaml.knowledge.MAX_SCAN_BYTES", cap + 1):
+            self.assertEqual(apply(self.git, self.registry, plan["proposal_id"], plan["plan_hash"])["status"], "KNOWLEDGE_APPLIED")
+
     def test_repeated_apply_is_a_read_only_success(self):
         header, body = self.revision()
         plan = propose(self.git, self.registry, self.source(header, body))

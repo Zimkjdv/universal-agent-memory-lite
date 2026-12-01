@@ -59,6 +59,18 @@ class SupersessionTests(KnowledgeWorkspace):
         self.assert_code("DOCUMENT_TOO_LARGE", self.prepare)
         self.assertEqual(before, {path: path.read_bytes() for path in self.base.rglob("*") if path.is_file()})
 
+    def test_catalog_byte_growth_is_rejected_before_creating_a_plan_or_marker(self):
+        budget = sum(path.stat().st_size for path in self.root.glob("*.md"))
+        with patch("uaml.knowledge.MAX_SCAN_BYTES", budget):
+            self.assert_code("KNOWLEDGE_CAPACITY", self.prepare)
+        self.assertFalse((self.registry.parent / "supersessions").exists())
+        plan = self.prepare()
+        before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
+        with patch("uaml.knowledge.MAX_SCAN_BYTES", budget):
+            self.assert_code("KNOWLEDGE_CAPACITY", lambda: self.apply(plan))
+        self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
+        self.assertFalse((self.vault / ".uaml/knowledge-transaction.json").exists())
+
     def test_apply_preserves_bodies_evidence_and_provenance_and_links_both_notes(self):
         plan = self.prepare()
         self.assertEqual(self.apply(plan)["status"], "SUPERSESSION_APPLIED")

@@ -7,7 +7,7 @@ from uuid import uuid4
 from .dedup import candidates, catalog_hash
 from .errors import UamlError
 from .formats import digest, fields, identifier, json_bytes, parse_json, read_bytes
-from .knowledge import authorize, record, scan, validate
+from .knowledge import authorize, require_catalog_capacity, scan, validate
 from .paths import inside
 from .private_storage import artifact_directory
 from .storage import lock, write
@@ -63,6 +63,7 @@ def propose(git, registry_path: Path, source: Path):
     if found["exact"]:
         return {"status": "KNOWLEDGE_DUPLICATE", **found["exact"][0],
                 "next_step": "Revise the existing authority instead of creating or converging another copy."}
+    require_catalog_capacity(root, notes, {header["id"]: after})
     proposal_id = str(uuid4())
     value = {"schema_version": 1, "kind": "knowledge_proposal", "id": proposal_id,
              "knowledge_id": header["id"], "context": context(git, manifest, vault_path, root),
@@ -129,6 +130,7 @@ def apply(git, registry_path: Path, proposal_id: str, expected_plan: str, allow_
             raise UamlError("KNOWLEDGE_DUPLICATE", "Use the existing authority instead of applying a duplicate.")
         if found["similar"] and not allow_similar:
             raise UamlError("SIMILARITY_REVIEW_REQUIRED", "Review proposal candidates; pass --allow-similar only to retain intentional differences.")
+        require_catalog_capacity(root, notes, {header["id"]: after})
         write(inside(root, f"{header['id']}.md"), after, value["before_hash"], registry_path.parent / "backups")
     return {"status": "KNOWLEDGE_APPLIED", "proposal_id": proposal_id, "id": header["id"],
             "revision": header["revision"], "sha256": digest(after)}
