@@ -94,6 +94,32 @@ class GitTests(Workspace):
         self.assertIsNotNone(report["snapshot"]["working_tree_fingerprint"])
         self.assertIsNone(report["fingerprint_warning"])
 
+    @unittest.skipUnless(os.name == "nt", "Windows long-path support")
+    def test_long_unicode_windows_path_is_fingerprinted(self):
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+                enabled, _ = winreg.QueryValueEx(key, "LongPathsEnabled")
+        except FileNotFoundError:
+            enabled = 0
+        if not enabled:
+            self.skipTest("Windows long paths are not enabled on this host")
+        self.git_cmd("config", "--local", "core.longpaths", "true")
+        relative = Path(*("長路徑 " + "x" * 75 for _ in range(4)), "中文 notes.txt")
+        path = self.repo / relative
+        self.assertGreater(len(str(path)), 260)
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"first")
+        self.git_cmd("add", relative.as_posix())
+        first = self.git.observe()
+        self.assertEqual(first["changes"][0]["path"], relative.as_posix())
+        self.assertIsNone(first["fingerprint_warning"])
+        path.write_bytes(b"revised")
+        second = self.git.observe()
+        self.assertIsNone(second["fingerprint_warning"])
+        self.assertNotEqual(first["snapshot"]["working_tree_fingerprint"], second["snapshot"]["working_tree_fingerprint"])
+
     def test_over_budget_change_count_retains_status_without_opening_files(self):
         for name in ("a.txt", "b.txt"):
             (self.repo / name).write_bytes(b"fixture")

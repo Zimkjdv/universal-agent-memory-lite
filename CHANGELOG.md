@@ -8,6 +8,10 @@
 
 ### 2026-12-01
 
+- [x] **M1 Windows 安全路徑、Git 觀察與 Schema。**
+  - 超過 260 字元的路徑先確認 Windows 長路徑設定，再在合成 Repo 啟用 Git 的本地 longpaths 選項。內容變更會改變指紋，診斷保留原路徑。
+  - [x] Windows 11 build 26200 ARM64、Python 3.12.10、Git 2.56.1.windows.1 共 18 項測試通過。涵蓋超過 260 字元的中文路徑、實際 junction、worktree、無 HEAD／detached HEAD、Unicode、壞格式和未知 Schema 的降級。[Windows 11 執行紀錄](https://github.com/Zimkjdv/universal-agent-memory-lite/actions/runs/46681906670/job/142765269422)
+
 - [x] **M0 規格、Schema、威脅模型與測試 fixtures。**
   - [x] D01–D13 已逐項核對採用範圍、延後與實機待驗事項。決策入口可追溯到相關規格及驗收。[D01–D13 規格審核](docs/DECISIONS.md#d01d13-規格審核2026-12-01)
 
