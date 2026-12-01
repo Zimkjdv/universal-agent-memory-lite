@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
+from unittest import skipUnless
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -12,11 +13,13 @@ from uaml.binding import load_project, resolve, trust, untrust
 from uaml.errors import UamlError
 from uaml.formats import frontmatter, markdown, parse_yaml, yaml_bytes
 from uaml.git_state import Git
+from uaml.permissions import WindowsAcl
 from uaml.project_memory import init_project
 from uaml.recovery import recover
 from uaml.storage import lock, write
 
 from .support import Workspace
+from .test_checkpoint_location import restore_dacls, save_dacls
 
 
 class BindingTests(Workspace):
@@ -300,6 +303,31 @@ class BindingTests(Workspace):
         self.bind()
         with patch("uaml.binding.verify_vault", side_effect=UamlError("READ_DENIED", "Denied by fixture")):
             self.assertEqual(resolve(self.git, self.registry)["status"], "READ_DENIED")
+
+    @skipUnless(os.name == "nt", "Windows Vault DACL")
+    def test_vault_read_denial_preserves_available_repository_memory(self):
+        self.bind()
+        identity = self.vault / ".uaml/vault.yaml"
+        backend = WindowsAcl()
+        permissions = save_dacls(identity, backend)
+        before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
+        try:
+            subprocess.run(["icacls", str(identity), "/deny", f"*{backend.current_sid}:(RD)"],
+                           capture_output=True, check=True)
+            with self.assertRaises(PermissionError):
+                identity.read_bytes()
+            command = [sys.executable, "-m", "uaml", "--repo", str(self.repo), "--registry", str(self.registry),
+                       "--json", "recover"]
+            result = subprocess.run(command, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 1)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["binding"]["status"], "READ_DENIED")
+            self.assertEqual(report["status"], "DEGRADED")
+            self.assertEqual(len(report["sources"]), 2)
+        finally:
+            restore_dacls(permissions, backend)
+        self.assertEqual(save_dacls(identity, backend), permissions)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
 
     def test_invalid_utf8_vault_degrades_without_hiding_repo_memory(self):
         self.bind()

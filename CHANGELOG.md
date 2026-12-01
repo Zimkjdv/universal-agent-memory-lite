@@ -8,6 +8,9 @@
 
 ### 2026-12-01
 
+- [x] **T07 Vault 缺失、拒讀與副本衝突。**
+  - [x] 六類異常均有明確診斷，含真實 Windows DACL 拒讀與副本比較前後快照。八項相關測試通過。
+
 - [x] **T06 Vault 搬遷。**
   - [x] 真實移動合成 Vault 並用 CLI 重新定位後，保存快照、可攜 IDs、checkout grant 與 Vault bytes 一致。兩項相關測試通過。
 

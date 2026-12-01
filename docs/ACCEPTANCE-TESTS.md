@@ -130,6 +130,12 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T07 Vault 缺失、拒讀與副本衝突（2026-12-01）
+
+Windows 10 合成案例核對六類異常。位置不存在回報 `VAULT_MISSING`；搬遷收到錯誤 ID 回報 `VAULT_ID_MISMATCH`；未選定的多候選回報 `MULTIPLE_CANDIDATES`；反向索引缺失或不匹配分別有 `PROJECT_LINK_MISSING` 或 `PROJECT_LINK_MISMATCH`，缺失的本地 State 也不隱藏有效的 Handoff。實際 Windows DACL 拒絕讀取 Vault 身份時，CLI 回報 `READ_DENIED` 並保留兩份可讀的 Repository 記憶。分歧副本回報 `REPLICA_CONFLICT`，錯誤身份的副本為 `REPLICA_UNVERIFIED`。
+
+Vault 缺失時原位置維持缺失。錯 ID、DACL 拒絕與副本唯讀比較有前後檔案比對，覆核後的明確選定才可更新 Registry。DACL 測試只對臨時身份檔操作，最後核對完整原 DACL 與檔案 bytes。八項相關測試通過。
+
 ### T06 Vault 搬遷（2026-12-01）
 
 在 Windows 10 先保存時的 Registry、Manifest、Vault 檔案及兩份恢復來源作為比對基準。將 Vault 移至新目錄後，原位置回報 `VAULT_MISSING`。以 CLI `vault relocate` 指定既有 Vault ID 及新路徑，Registry 選定新路徑並保留原 checkout grant。之後 `recover` 回報 `RECOVERED`，Project／Vault／Memory ID、Manifest、Vault 檔案與來源證據一致。另有錯誤 Vault ID 拒絕改寫 Registry 的案例，兩項測試通過。

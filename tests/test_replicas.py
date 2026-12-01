@@ -184,9 +184,12 @@ class ReplicaTests(Workspace):
     def test_cli_compare_conflict_and_select(self):
         self.change_copy_index()
         command = [sys.executable, "-m", "uaml", "--repo", str(self.repo), "--registry", str(self.registry), "--json", "vault"]
+        before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
         compared = subprocess.run(command + ["compare"], capture_output=True)
         self.assertEqual(compared.returncode, 1)
         report = json.loads(compared.stdout.decode("utf-8"))
+        self.assertEqual(report["status"], "REPLICA_CONFLICT")
+        self.assertEqual(before, {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()})
         selected = subprocess.run(command + ["select", str(self.vault), "--expect-comparison", report["comparison_hash"]], capture_output=True, check=True)
         self.assertEqual(json.loads(selected.stdout.decode("utf-8"))["status"], "REPLICA_SELECTED")
 
