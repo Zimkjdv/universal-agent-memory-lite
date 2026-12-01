@@ -16,12 +16,20 @@ def lock(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     token = str(uuid4())
     payload = json_bytes({"owner": token, "pid": os.getpid(), "created_at": now()})
+    descriptor, temp_name = tempfile.mkstemp(prefix=".uaml-lock-", suffix=".tmp", dir=path.parent)
+    temporary = Path(temp_name)
     try:
-        with path.open("xb") as stream:
+        with os.fdopen(descriptor, "wb") as stream:
             stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
             original = os.fstat(stream.fileno())
-    except FileExistsError as exc:
-        raise UamlError("WRITE_CONFLICT", "A write lock exists; inspect its owner before recovery.") from exc
+        try:
+            os.link(temporary, path)  # Publish the complete owner record without replacing a lock.
+        except FileExistsError as exc:
+            raise UamlError("WRITE_CONFLICT", "A write lock exists; inspect its owner before recovery.") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
     try:
         yield
     finally:

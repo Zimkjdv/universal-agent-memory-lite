@@ -264,6 +264,35 @@ class StorageTests(Workspace):
         write(target, data, None)
         self.assertEqual(read_bytes(target), data)
 
+    def test_lock_publishes_complete_owner_record(self):
+        path = self.base / "writer.lock"
+        original_link = os.link
+
+        def publish(source, target):
+            self.assertEqual(target, path)
+            self.assertFalse(path.exists())
+            owner = json.loads(source.read_bytes())
+            self.assertEqual(owner["pid"], os.getpid())
+            self.assertTrue(owner["owner"])
+            self.assertTrue(owner["created_at"])
+            original_link(source, target)
+
+        with patch("uaml.storage.os.link", side_effect=publish) as link:
+            with lock(path):
+                self.assertEqual(list(self.base.glob(".uaml-lock-*.tmp")), [])
+                self.assertEqual(path.stat().st_nlink, 1)
+        link.assert_called_once()
+        self.assertFalse(path.exists())
+
+    def test_failed_lock_preparation_leaves_no_lock(self):
+        path = self.base / "writer.lock"
+        with patch("uaml.storage.os.fsync", side_effect=OSError("sync failed")):
+            with self.assertRaisesRegex(OSError, "sync failed"):
+                with lock(path):
+                    self.fail("acquired an unpublished lock")
+        self.assertFalse(path.exists())
+        self.assertEqual(list(self.base.glob(".uaml-lock-*.tmp")), [])
+
     def test_live_process_lock_is_not_stolen(self):
         path = self.base / "writer.lock"
         code = "import sys,time; from pathlib import Path; from uaml.storage import lock;\nwith lock(Path(sys.argv[1])):\n print('locked', flush=True)\n time.sleep(30)\n"
