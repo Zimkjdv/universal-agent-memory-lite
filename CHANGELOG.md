@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed — 2026-12-01：驗證 wheel RECORD
+
+- 發布驗證在離線安裝前核對 wheel RECORD 的完整清單與每個檔案的雜湊和大小。支援 SHA-256、SHA-384 與 SHA-512。
+
 ### Fixed — 2026-12-01：Knowledge 適用名稱等價比對
 
 - Knowledge 去重與搜尋共用 Unicode 正規化與大小寫折疊。版本與條件保留精確差異，既有筆記維持原文。

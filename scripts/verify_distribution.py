@@ -1,8 +1,11 @@
 """Audit built artifacts, then test an offline wheel install in a disposable venv."""
 import argparse
+import base64
 import configparser
+import csv
 import email
 import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -41,6 +44,37 @@ def requirement(value):
     return name.lower().replace("_", "-"), tuple(sorted(s.strip() for s in specs.split(",") if s.strip()))
 
 
+def audit_wheel_record(archive, record_path):
+    remaining = set(archive.namelist())
+    try:
+        with io.TextIOWrapper(archive.open(record_path), encoding="utf-8", newline="") as record:
+            for row in csv.reader(record, strict=True):
+                if len(row) != 3:
+                    raise ValueError("Wheel RECORD rows must contain a path, hash and size.")
+                name, checksum, size = row
+                if name not in remaining:
+                    raise ValueError("Wheel RECORD has a duplicate or unknown path.")
+                remaining.remove(name)
+                if name == record_path:
+                    if checksum or size:
+                        raise ValueError("Wheel RECORD self-entry must have empty hash and size fields.")
+                    continue
+                algorithm = checksum.partition("=")[0]
+                if algorithm not in {"sha256", "sha384", "sha512"}:
+                    raise ValueError("Unsupported or missing wheel RECORD hash: " + name)
+                data = archive.read(name)
+                if not size.isascii() or not size.isdecimal() or int(size) != len(data):
+                    raise ValueError("Wheel RECORD size differs from contents: " + name)
+                digest = hashlib.new(algorithm, data).digest()
+                encoded = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+                if checksum != f"{algorithm}={encoded}":
+                    raise ValueError("Wheel RECORD hash differs from contents: " + name)
+    except csv.Error as exc:
+        raise ValueError("Wheel RECORD contains invalid CSV.") from exc
+    if remaining:
+        raise ValueError("Wheel RECORD is missing paths from the archive.")
+
+
 def audit_wheel(path, root=ROOT):
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     with zipfile.ZipFile(path) as archive:
@@ -63,6 +97,7 @@ def audit_wheel(path, root=ROOT):
         prefix = metadata_paths[0].removesuffix("METADATA")
         if set(names) - set(expected) != {prefix + name for name in WHEEL_METADATA}:
             raise ValueError("Unexpected or missing wheel metadata file.")
+        audit_wheel_record(archive, prefix + "RECORD")
         metadata = email.message_from_bytes(archive.read(metadata_paths[0]))
         if (metadata["Name"] != project["name"] or metadata["Version"] != project["version"] or
                 metadata["Requires-Python"] != project["requires-python"] or metadata["License-Expression"] != "MIT"):

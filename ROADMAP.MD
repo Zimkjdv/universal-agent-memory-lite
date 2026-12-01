@@ -186,7 +186,7 @@ Windows 11、真實 Agent 新對話／雙向交接與第二台使用者環境仍
 3. **M3／M7：權限稽核確認 Registry 與 artifacts 的檔案類型** — 已完成。Registry 與 artifact 檔案必須是一般單一連結檔案，已知 artifact 容器必須是目錄。12 項案例中 11 項通過、1 項 POSIX 案例跳過。
 4. **M4：保留精簡復原的來源證據** — 已完成。先保留來源雜湊、checkpoint 驗證結果及 Git 證據，剩餘預算用於診斷、摘要及變更。35 項測試通過。
 5. **M5：統一 Knowledge 適用環境的 Unicode 比對** — 已完成。搜尋與去重共用 Unicode 名稱比對，元件版本及條件仍精確比對。48 項測試通過。
-6. **M8：驗證 wheel RECORD 的完整性** — 待實作。
+6. **M8：驗證 wheel RECORD 的完整性** — 已完成。安裝前核對 RECORD 與封裝清單、雜湊、大小及自身條目。9 項發布測試通過，實際建置的 wheel 與 sdist 均通過稽核。
 
 ## Phase 5 建議里程碑
 

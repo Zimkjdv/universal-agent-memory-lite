@@ -1,4 +1,6 @@
+from base64 import urlsafe_b64encode
 from contextlib import redirect_stdout
+import csv
 from hashlib import sha256
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -9,7 +11,8 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-from scripts.verify_distribution import ROOT, audit_sdist, audit_wheel, requirement, safe_names, sdist_sources, verify
+from scripts.verify_distribution import (ROOT, audit_sdist, audit_wheel, audit_wheel_record, requirement,
+                                         safe_names, sdist_sources, verify)
 
 
 class DistributionTests(unittest.TestCase):
@@ -43,6 +46,41 @@ class DistributionTests(unittest.TestCase):
                     archive.writestr("uaml/" + source.name, payload)
             with self.assertRaisesRegex(ValueError, "Wheel module differs"):
                 audit_wheel(path)
+
+    def test_record_checks_cover_hash_size_inventory_and_self_entry(self):
+        module = "uaml/cli.py"
+        record = "example-1.0.dist-info/RECORD"
+        data = b"module contents"
+        checksum = "sha256=" + urlsafe_b64encode(sha256(data).digest()).decode().rstrip("=")
+        module_row = (module, checksum, str(len(data)))
+        self_row = (record, "", "")
+        cases = (
+            ([module_row, self_row], None),
+            ([(module, checksum, "1"), self_row], "size differs"),
+            ([(module, checksum[:-1] + "!", str(len(data))), self_row], "hash differs"),
+            ([(module, "sha1=abc", str(len(data))), self_row], "Unsupported"),
+            ([(module, "", str(len(data))), self_row], "missing"),
+            ([module_row, module_row, self_row], "duplicate"),
+            ([module_row, ("unlisted.py", checksum, str(len(data))), self_row], "unknown"),
+            ([self_row], "missing paths"),
+            ([module_row], "missing paths"),
+            ([module_row, (record, "", "10")], "self-entry"),
+            ([(module, checksum), self_row], "rows must contain"),
+        )
+        for rows, diagnostic in cases:
+            with self.subTest(diagnostic=diagnostic):
+                record_text = StringIO(newline="")
+                csv.writer(record_text).writerows(rows)
+                buffer = BytesIO()
+                with zipfile.ZipFile(buffer, "w") as archive:
+                    archive.writestr(module, data)
+                    archive.writestr(record, record_text.getvalue())
+                with zipfile.ZipFile(buffer) as archive:
+                    if diagnostic is None:
+                        audit_wheel_record(archive, record)
+                    else:
+                        with self.assertRaisesRegex(ValueError, diagnostic):
+                            audit_wheel_record(archive, record)
 
     def test_source_archive_checks_bytes_and_rejects_extra_memory_files(self):
         cases = ((None, None), ("LICENSE", "file differs"), ("docs/memory/HANDOFF.md", "unexpected files"))
