@@ -4,10 +4,7 @@
 
 ## 建議優先順序
 
-優先收集首版欠缺的實機接管證據。以下是待做工作及驗收條件。首版的使用者介面是命令列和 Markdown 接管文件。[產品需求](docs/PRODUCT-REQUIREMENTS.md)
-
-- [ ] **P1　完成真實 Agent 接管與第二個 Windows 環境的恢復。** 先排 T02、T03、T08、T15。T01 只有 Windows 10 Codex CLI 搭配受限 fixture 工具的對話證據；原生 shell 曾受 sandbox 阻擋，桌面端、Claude 與 Windows 11 尚待驗證。[驗收實錄](docs/ACCEPTANCE-TESTS.md) · [接管指南](docs/AGENT-GUIDE.md)
-  - [ ] 驗收：按下方對應的 T 編號保存環境版本、操作紀錄、來源 hash 與結果。缺少第二環境、Agent 或權限時，標出受阻步驟及受影響的情境。
+以下是待做工作及驗收條件。首版的使用者介面是命令列和 Markdown 接管文件。[產品需求](docs/PRODUCT-REQUIREMENTS.md)
 
 - [ ] **P2　讓「預覽」與「套用」的參數具有一致行為。** `repair --expect-plan` 和 `project fork --proposal … --expect-plan …` 在沒有 `--apply` 時會進入預覽並忽略 hash；`migration rules`、`adapter` 已將同一組合列為用法錯誤。使用者目前無法從成功的預覽得知 hash 是否真的核對過。[命令分派](src/uaml/cli.py) · [repair](src/uaml/repair.py)
   - [ ] 驗收：上述兩條路徑遇到多餘 hash 均回報 `COMMAND_INVALID`、退出碼非零且不寫入。各自驗證正常預覽、有效 hash 套用、過期 hash 拒絕和既有計畫續做。
@@ -49,20 +46,17 @@ Phase 1 尚待實機假設驗證，Phase 2–4 待審核需求、架構與實作
 每一格追蹤首版仍需補齊或核對的證據。已完成的子情境以日期保留在 CHANGELOG；原始前置條件、操作與必備證據以[正式驗收表](docs/ACCEPTANCE-TESTS.md)為準。
 
 - [ ] **T01 新對話恢復**　核對 Windows 11／桌面及原生 shell 的正常接管路徑，留存來源 hash 與前後兩段對話。2026-11-14 的 CLI fixture 對話已歸檔。
-- [ ] **T02 雙向交接**　取得 Codex → Claude Code → Codex 三份快照，分別核對 Git、上一步成果與下一步。
-- [ ] **T03 GitHub 加 Vault 跨機**　在第二個乾淨 Windows 環境從已推送的提交 Clone，重新註冊、核准及恢復，比對四檔 bytes、IDs 與快照。
+- [ ] **T02 雙向交接（暫緩）**　取得 Codex → Claude Code → Codex 三份快照，分別核對 Git、上一步成果與下一步。
 - [ ] **T04 本地 Repo 恢復**　核對有未推送提交及 staged／unstaged／untracked 的本地複本；恢復後分類與 hash 一致，遠端新鮮度明示未知。
 - [ ] **T05 自動 Binding**　在已核准 checkout 的不同子目錄重複解析，核對相同 IDs、無重複詢問路徑與唯讀前後快照。
 - [ ] **T06 Vault 搬遷**　移動已註冊的 Vault 後從 CLI 重新定位並恢復，核對 Registry 的新位置與未變的可攜 IDs。
 - [ ] **T07 Vault 異常**　核對不存在、錯 ID、多候選、記憶缺失、ACL 拒絕、分歧副本六種診斷與前後快照。
-- [ ] **T08 跨專案知識**　B 專案的另一個真實 Agent 找回 A 的 verified 筆記，留存同一 ID、環境／版本及來源證據。
 - [ ] **T09 去重**　對照中英文、近似、並行及不同條件的 ID、數量與差異，確認需審核的候選與精確重複各得預期結果。
 - [ ] **T10 過時記憶**　核對舊提交、已分岔分支、環境版本差異及單純記憶提交，記錄 Agent 採用的現況證據。
 - [ ] **T11 中斷恢復**　將 2026-11-14 Windows 10 的五個程序終止點、備份與原快照修復結果對照正式要求；標示斷電／裝置故障的證據邊界。
 - [ ] **T12 安全與非侵入**　核對既有規範、合成秘密、不可信筆記、越界連結、ACL 及並行變更前後的內容與權限。
 - [ ] **T13 最小依賴**　在乾淨環境演練基本 CLI、Git 與人工 Markdown 降級，記錄所需依賴及結果。
 - [ ] **T14 降級**　核對壞 YAML／索引、部分缺檔與未知 Schema 時 resolve／recover／validate 的可讀來源、診斷及唯讀結果。
-- [ ] **T15 效率與干擾**　補真實 Agent 普通對話、一次恢復及搜尋的 I/O、耗時、載入量與 token。2026-11-14 合成資料的 CLI 量測已歸檔。
 - [ ] **T16 改名與 Fork**　以實際改名、Remote 變更及 GitHub Fork 核對搬遷保留 ID、未核准時零私人內容讀取、獨立 Fork 取得新 ID。
 
 ## 發布閘門

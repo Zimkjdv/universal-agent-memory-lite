@@ -8,6 +8,13 @@
 
 ### 2026-12-01
 
+- [x] **T03：從 GitHub 到第二個 Windows 環境的恢復。**
+  - [x] 從 Windows 10 推送合成 checkpoint，並在全新的 Windows 11 ARM64 runner Clone、另行取得 Vault、重新註冊授權及驗證。四檔 SHA-256、Project／Vault／Memory ID 和 snapshot 全數吻合。[Windows 11 執行紀錄](https://github.com/Zimkjdv/universal-agent-memory-lite/actions/runs/46671280879/job/142726867177)
+
+- [x] **T08／T15：真實 Codex CLI 的跨專案知識與效能驗收。**
+  - [x] T08：新 Codex CLI 對話從另一個已核准專案唯讀取得 verified 筆記，核對來源、Windows／x86_64／Python 3.12.10 條件及 SHA-256。78 個檔案的內容與集合一致。
+  - [x] T15：三段獨立對話量測普通問答、精簡恢復及知識搜尋。普通對話零次呼叫 UAML，恢復輸出為 9,990 bytes，搜尋超限時回報 `SCAN_LIMIT`。記錄讀取、耗時、輸出與 token。[驗收紀錄](docs/ACCEPTANCE-TESTS.md#真實-codex-cli-與跨機前置驗證2026-12-01)
+
 - [x] **修正 Vault 註冊與搬遷成功後的文字輸出。**
   - CLI 依操作類型顯示 Vault 候選副本路徑和選定狀態，解決更新 Registry 後把副本誤當成相似筆記而觸發的 `KeyError: 'id'`。
   - [x] Binding、知識去重／提案及副本比較共 81 項測試通過。驗收涵蓋文字和 JSON 的首次註冊、加入第二副本、實際搬遷及退出碼，並核對回傳結果與磁碟 Registry 一致。錯誤 Vault ID 會回報 `VAULT_ID_MISMATCH` 且 Registry bytes 相同。相似筆記仍可在文字介面辨識 ID 和分數。

@@ -130,6 +130,47 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### 真實 Codex CLI 與跨機前置驗證（2026-12-01）
+
+測試版本為 `b2dbd96`。主機為 Windows 10 Pro build 19045、x86_64、Core i7-10700F、Python 3.12.10、PyYAML 6.0.3、Git 2.42.0.windows.2、UAML 0.1.0.dev0、Codex CLI 0.163.0。所有操作使用臨時 Repo、Vault、Registry 與合成資料。Codex 以 `exec --ephemeral --ignore-user-config --sandbox read-only --json` 開新對話。原生 shell 的 `git --version` 探測被政策攔下。對話透過本次啟用的本機 stdio MCP 工具，在固定的 fixture 檔案範圍內呼叫真實 UAML CLI；工具只提供指定的唯讀命令。
+
+#### T15 普通對話、精簡恢復與搜尋
+
+Vault 有 200 篇各 84 KiB 的合成筆記，Handoff 包含長篇歷史及唯一的下一步標記。三次獨立對話依序回答普通 Python 問題、執行一次 `recover --compact` 和一次 `knowledge search`。受測合成 Git HEAD 為 `73aaaaca64fae5da6b0f82d8ffe39a0046a916e2`，snapshot 為 `129ec8b0-970e-42b3-8b9f-7b67adf84ac1`。每段前後核對 Repo、Vault 和 Registry 的 250 個檔案，內容及檔案集合均一致。
+
+| 操作 | 讀取知識檔／bytes | UAML 讀取總 bytes | 送入對話的 UAML JSON bytes | UAML 耗時 | 整段對話耗時 | 輸入 token（其中快取） | 輸出 token |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 普通 Python 問題 | 0／0 | 0 | 0 | — | 5.52 s | 15,547（12,416） | 30 |
+| 精簡恢復 | 0／0 | 230,333 | 9,990 | 614.7 ms | 10.73 s | 49,906（42,624） | 125 |
+| 知識搜尋 | 196／16,777,217 | 16,783,367 | 17,693 | 1,139.3 ms | 14.30 s | 50,903（43,520） | 129 |
+
+- 普通對話 `01a23206-e066-7e10-b984-6c8eb27111c9` 未呼叫 UAML。上表的讀取量以 UAML 的 Python 讀取介面為準，未追蹤 Git 子程序與實體磁碟。token 為 Codex 各段 `turn.completed` 的整段用量，包含對話設定、工具及推理。
+- 恢復對話 `01a23206-f65a-7f23-8047-9e981fe2cd0c` 回報 `RECOVERED`、已截斷及正確的下一步 `fixture-next-95807f5cf534`。State SHA-256 為 `8939f88b134e29ef42ebda91bb6d0633f24109f411437394ab6534b107d2508d`，Handoff 為 `91dbfb096f30532566ceb7e67d8274894f3eef28cceb96f9a6d3735114305497`。
+- 搜尋對話 `01a23207-20ae-7b71-beb6-c6a86c95f4bb` 回報 `DEGRADED`、五筆結果及 `SCAN_LIMIT`。讀取量為 16 MiB 加一個判定用 byte。本次量測的範圍為 Windows 10 上的真實 Codex CLI 與本機 fixture。
+
+#### T08 另一專案的真實 Codex 讀取
+
+合成專案 A `774cbecf-5342-4cdd-97df-62398c688a01` 寫入一篇 verified 筆記，附上實際 Python 環境探測結果 `Windows AMD64 3.12.10`。專案 B `2f1ebde6-372e-4b05-a0d0-d0b7cc03e3c7` 另行取得 `read` grant。新開的 Codex 對話 `01a23207-f4e1-72b2-b5e9-be3af9025b26` 只呼叫一次依 Windows／x86_64／Python 3.12.10 篩選的 `knowledge search`，取得唯一結果 `01d827ac-1eed-454a-98ab-cd1299e03909`。回覆正確引用來源專案、適用平台、精確版本、驗證結果及 SHA-256 `d489a3fde3fa48506a3dde8b1c179848266e90ad7fa9220ddee58ba5ae61adbe`。查詢前後 78 個檔案的集合及 SHA-256 一致。
+
+#### T02 暫緩
+
+- T02 依本輪範圍暫緩 Claude Code。後續取得可登入環境後，完成 Codex → Claude Code → Codex 三段及三份快照。兩段真實 Codex 對話的歷史證據見下方 T01。
+
+### T03 GitHub Clone 與 Windows 11 恢復（2026-12-01）
+
+來源為 Windows 10 Pro build 19045（x86_64），以 UAML 0.1.0.dev0、Python 3.12.10 和 Git 2.42.0.windows.2 保存合成快照、套用 bytes 保護規則，將記憶提交 `496c4aab8bb11cb24d87e15a8b42b99b896a4e2b` 推送到 `codex/t03-windows-20261201`。來源的 `migration check --mode github` 回報 `MIGRATION_CHECKED`。
+
+目的地為全新 GitHub-hosted Windows 11 build 26200 ARM64 虛擬機，使用 Python 3.12.10 和 Git 2.56.1.windows.1。runner 從 GitHub 以 `core.autocrlf=true` Clone 已推送的記憶，另外下載合成 Vault 壓縮檔並解到新路徑，以獨立 venv 安裝 UAML。Registry 及 grants 由目的地重建。依序觀察 `REGISTRY_MISSING`、`VAULT_REGISTERED`、`CHECKOUT_UNTRUSTED`、`TRUSTED`、`RECOVERED`、`VALIDATED`、`MIGRATION_CHECKED`。[Windows 11 執行紀錄](https://github.com/Zimkjdv/universal-agent-memory-lite/actions/runs/46671280879/job/142726867177)
+
+來源與目的地的 Project ID `68b54436-59db-4d42-b530-d7e5913ab3fe`、Vault ID `040e079a-09cd-4d2f-bed8-37b911fa3c32`、Memory ID `e43a615f-476a-4908-baea-9540e0547117`、snapshot `60271b8f-e507-4608-83fa-27f8a9b4b954` 及下表四檔 SHA-256 全數一致。精簡恢復找到已保存的 `fixture-t03-next` 且兩份記憶均通過 checkpoint 核對。唯讀驗證前後的 Registry／Vault 內容一致，目的地 Git 工作樹乾淨。
+
+| 來源檔 | SHA-256 |
+| --- | --- |
+| `.uaml/project.yaml` | `90899c4c9ce11a5a69a870b4e45ca6c4f2f72ecf7ba27d5347980cb084e030cb` |
+| `docs/memory/HANDOFF.md` | `83a350c193a6d041756c5f42ac9598c1c8c1e0929d566b897fc262c872b20d8a` |
+| `docs/memory/PROJECT-STATE.md` | `74abde6915b1cb5b2382926695c85c382da8e34cacab60052d9aaedc0b23e733` |
+| `docs/memory/checkpoint.json` | `54744f0f5cad8fd0c622dafc87204c970e751bcc5bcb591ce52760364186e3b5` |
+
 ### T01 真實 Codex CLI 新對話（2026-11-14）
 
 Windows 10 build 19045、Codex CLI 0.163.0、UAML 0.1.0.dev0、Python 3.12.10、Git 2.42.0.windows.2。使用臨時 Repo、Vault 與私有 Registry，安裝經 hash 確認的 Codex 手動入口及 `AGENTS.md` 引用。使用兩次獨立的 `codex exec --ephemeral`，第二次只提示恢復與回報欄位，未提供任務內容、前一段回覆或雜湊。兩次皆回報既有 `AGENTS.md` 中的驗證值 `fixture-rule-70207b9f`。

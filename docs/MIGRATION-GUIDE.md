@@ -1,6 +1,6 @@
 # 跨電腦與本地資料夾遷移
 
-UAML 重新定位已保存的 Repository／Vault；它不複製資料、不自動授權新 checkout、不還原未保存的對話或完整執行環境。以下是目前可執行的流程；第二台真實環境驗收仍未完成。
+UAML 重新定位已保存的 Repository／Vault；它不複製資料、不自動授權新 checkout、不還原未保存的對話或完整執行環境。GitHub Clone 流程已在獨立的 Windows 11 虛擬機驗證。[T03 實測](ACCEPTANCE-TESTS.md#t03-github-clone-與-windows-11-恢復2026-12-01)
 
 ## 先檢查來源
 
@@ -68,4 +68,4 @@ Vault 找不到時，以 register／relocate 重新定位原 ID；不建立空�
 
 pending checkpoint 或知識替代交易應在來源完成後才搬遷。私有 journal、before/after payload、備份不屬公開 Git 中繼資料；目的地若只有 pending Vault 而沒有原私有計畫，需人工核對來源與備份，不能直接刪標記冒充修復。普通新機恢復不要求攜帶舊 Registry；尚未完成的交易則不能靠穩定 ID 憑空還原。
 
-測試以本機臨時 bare remote、core.autocrlf=true Clone、新 Registry／不同 Vault 路徑，以及本地完整複製驗證資料契約。這不等於第二台 Windows、真實 GitHub 網路同步或 Agent 對話已通過。
+本機測試涵蓋 bare remote、core.autocrlf=true Clone 與完整複製。T03 另從 GitHub Clone 已推送的合成快照，在乾淨 Windows 11 環境以新 Registry 和不同 Vault 路徑完成恢復。Agent 對話的驗收進度見[正式驗收計畫](ACCEPTANCE-TESTS.md)。
