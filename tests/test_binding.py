@@ -43,10 +43,22 @@ class BindingTests(Workspace):
         self.assertFalse((self.repo / ".uaml").exists())
 
     def test_end_to_end_and_readonly_resolution(self):
-        self.bind()
+        initialized = self.bind()
+        nested_paths = [self.repo / "src" / "模組", self.repo / "docs" / "examples"]
+        for directory in nested_paths:
+            directory.mkdir(parents=True)
         before = {p: p.read_bytes() for p in self.base.rglob("*") if p.is_file()}
         result = resolve(self.git, self.registry)
         self.assertEqual(result["status"], "RESOLVED")
+        self.assertEqual(result["project"], initialized["project"])
+        self.assertEqual(result["binding"], initialized["binding"])
+        command = [sys.executable, "-m", "uaml", "--registry", str(self.registry), "--json", "resolve"]
+        for directory in nested_paths:
+            with self.subTest(directory=directory):
+                attempts = subprocess.run(command, cwd=directory, stdin=subprocess.DEVNULL,
+                                          capture_output=True, check=True, timeout=20)
+                self.assertEqual(json.loads(attempts.stdout), result)
+                self.assertEqual(attempts.stderr, b"")
         recovered = recover(self.git, self.registry)
         self.assertEqual(recovered["status"], "RECOVERED")
         self.assertTrue(all(s["checkpoint_verified"] for s in recovered["sources"]))

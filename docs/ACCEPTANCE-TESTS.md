@@ -130,6 +130,10 @@ Windows hosted runner 另使用 RUNNER~1 的 TEMP 別名；兩個 mock 將短名
 
 ## 補充邊界案例
 
+### T05 自動 Binding（2026-12-01）
+
+在 Windows 10 的已授權合成 Repository，分別從 `src/模組` 與 `docs/examples` 直接執行 `uaml --registry … --json resolve`。兩次均從標準輸入 EOF 以退出碼 0 完成，回傳與根目錄相同的 Project、Vault／Memory ID、Vault 路徑及存取狀態。命令只收到 Registry 路徑，所選 Vault 路徑來自 Registry。接著恢復兩份已通過 checkpoint 核對的來源，驗證前後所有合成檔案 bytes 一致。另有未授權 checkout 的拒讀案例，兩項相關測試通過。
+
 ### T04 本地 Repository 恢復（2026-12-01）
 
 在 Windows 10 build 19045、Python 3.12.10、Git 2.42.0.windows.2 執行本地複製與恢復驗收。合成來源先對本機 bare remote 建立追蹤，再保留一筆未推送的 commit、同時 staged 與 unstaged 的 `app.py`，以及未追蹤的 `新工作.txt`。獨立複本使用新 Vault 路徑和 Registry，明確重新授權後核對本地遷移預檢與 `uaml --json recover`。

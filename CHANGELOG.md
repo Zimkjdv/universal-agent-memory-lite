@@ -8,6 +8,9 @@
 
 ### 2026-12-01
 
+- [x] **T05 自動 Binding。**
+  - [x] 不同深度子目錄均自動解析同一組 IDs，無需輸入 Vault 路徑，唯讀前後檔案一致。兩項相關測試通過。
+
 - [x] **T04 本地 Repository 恢復。**
   - [x] 保留未推送 commit、staged／unstaged／untracked 成果及 snapshot。遠端新鮮度明示未知，操作前後 SHA-256 一致。兩項相關測試通過。
 
